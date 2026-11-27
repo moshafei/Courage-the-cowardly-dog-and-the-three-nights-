@@ -207,6 +207,12 @@ SHOT_PATH            = "awp-shoot-sound-effect-cs_go.mp3"
 HUS_PATH             = "HUS.mp3"                # the final song: starts the moment the Blind dies (and is the only music then)
 FINALE_WALK_DELAY    = 2.5                     # after the Blind dies, Courage waits this long, then walks outside by himself
 FINALE_SPOT_HOUSE    = (0.0, 9.0)              # house units (x, z): where he dances, out in front of the house
+MURIEL_TALK_REACH   = 1.2                     # morning 2: how close to Muriel you must stand to press T (world units)
+SUB_FONT_SIZE        = 64                      # Courage's subtitles: white text only (no box), this big ...
+SUB_WRAP_CHARS       = 38                      # ... wrapped after this many characters ...
+SUB_LINE_HEIGHT      = 58                      # ... this many pixels between two lines ...
+SUB_BOTTOM_MARGIN    = 48                      # ... and the last line sits this far above the bottom of the screen
+SUB_MIN_SEC          = 3.5                     # a subtitle stays on screen at least this long (longer lines stay longer)
 DANCE_MOVE_SEC       = 2.5                     # each dance move lasts this long, then the next one (spin, hop, sway, twist)
 CREDITS_DELAY_SEC    = 23.0                    # the credits start this long after he starts dancing
 CREDITS_SPEED        = 70.0                    # how fast the credits move up (pixels / second; smaller = slower)
@@ -222,7 +228,7 @@ CREDITS_LINES = [                              # (text, size, colour);  ("", 0, 
     ("", 0, None),
     ("Computer Graphics", 70, (0.85, 0.9, 1.0)),
     ("", 0, None),
-    ("Gamers : Dr Mario", 70, (0.85, 0.9, 1.0)),
+    ("Gamers : {NAME}", 70, (0.85, 0.9, 1.0)),            # {NAME} = the name the player typed at the start
     ("", 0, None),
     ("The End", 120, (1.0, 0.15, 0.1)),
     ("You got the Good Ending!!!", 84, (0.2, 1.0, 0.35)),
@@ -250,6 +256,52 @@ GUN_HAND_FWD         = 0.05                    # push the gun forward of his han
 GUN_HAND_UP          = 0.0                     # raise / lower it relative to his hand
 GUN_HELD_YAW_DEG     = 0.0                     # if the barrel points sideways / backwards: try 90, 180 or 270
 GUN_TAKE_PILLOW      = 0.6                     # the pillow must be slid this far (0..1) before G takes the gun (0 = no need)
+
+# ---- MORNING 2: THE BACKROOMS ----
+# After the sun rises at the end of night 2, "GO TO THE BASEMENT" shows at the top. The moment Courage goes down (stairs inside, or the outside
+# cellar door) he is teleported into the Backrooms (its own song). The first lines are subtitled, then he walks and searches for about a minute.
+# Then the floor disappears, he falls and stands in the dark, a HUGE Deep Lurker crawls at him (same jumpscare sound as night 2), he falls again
+# and is back in the basement exactly where he left it - and night 3 begins.
+BACKROOMS_PATH         = "backrooms_vr (1).glb"
+BACKROOMS_SONG         = "backrooms-song.mp3"
+BACKROOMS_SONG_VOLUME  = 0.8
+BACKROOMS_SCALE        = 0.55                  # the model is life-size (ceiling 2.6); Courage is tiny, so it is shrunk (smaller = tighter halls)
+BACKROOMS_OFFSET       = (500.0, 0.0, 0.0)     # world position of the model - far away from the farmhouse so nothing mixes
+BACKROOMS_SPAWN_MODEL  = (-0.03, 3.08)         # model units (x, z) where he lands (east end of the big hall; he looks west)
+BACKROOMS_BRIGHT       = 1.5                   # overall brightness of the Backrooms (1 = the model's own colours)
+BACKROOMS_CAM_DISTANCE = 3.5                   # camera distance inside the Backrooms (mouse wheel still zooms)
+BASEMENT_DEPTH_Y       = 0.75                  # world height: once his floor is lower than this he has gone down into the basement
+BACKROOMS_LINE_1       = "How do I get out? Oh no, oh buddy... is this really the right game? Am I understanding this right?"
+BACKROOMS_LINE_2       = "There's no way, brother. There's no freaking way you brought me to the Backrooms. Oh dear."
+BACKROOMS_LINE_DELAY   = 1.0                   # the first line comes this long after he lands
+BACKROOMS_FALL_AFTER   = 75.0                  # seconds after he lands until the floor disappears (the two lines take ~15 s, then ~a minute of searching)
+BACKROOMS_FALL_SEC     = 2.0                   # how long the first fall lasts (the screen fades to black while he falls)
+GIANT_APPEAR_DELAY     = 1.6                   # in the dark: the huge Lurker appears this long after the screen is back
+GIANT_SCALE            = 3.2                   # how much bigger than the normal Deep Lurker he is
+GIANT_START_DIST       = 2.8                   # how far in front of Courage he starts (world units)
+GIANT_SPEED            = 0.9                   # his crawling speed (world units / second)
+GIANT_ANIM_RATE        = 0.75                  # playback speed of his walk clip while he crawls
+GIANT_CATCH_DIST       = 0.9                   # when he is this close the second fall begins
+GIANT_CRAWL_CLIP       = "run"                 # the Lurker clip used for the crawl ("run" = low, stretched out; try "walk" or "attack")
+GIANT_SHAKE            = 0.03                  # screen shake while he crawls (0 = none)
+BACKROOMS_BLACK_SEC    = 1.3                   # black screen before he is back in the basement
+
+# ---- THE DARK + THE LURKER JUMPSCARE (after the FIRST fall in the Backrooms) ----
+# After the floor disappears: no scream, no sound, everything goes black and you see through Courage's own eyes (first person).
+# The camera is locked, looking the way the Lurker will come from. Then the Lurker is suddenly right on your face and the scare sound hits.
+JUMPSCARE_POSE         = "die"                 # "die"   = the last part of his Die clip: he is already lying dead on the ground, and he jumpscares you in that pose
+                                               # "crawl" = he is already crawling (Run clip, no standing / idle first) when he appears
+JUMPSCARE_DIE_T        = 1.9                   # which moment of the Die clip is the pose he lies in (clip is 2.2 s; he is on the ground from ~1.6 on)
+JUMPSCARE_SCALE_DIE    = 3.2                   # his size in the "die" pose (3.2 = his face lands exactly at Courage's eye height)
+JUMPSCARE_SCALE_CRAWL  = 0.45                  # his size in the "crawl" pose (0.45 = his head is at Courage's eye height)
+JUMPSCARE_CRAWL_RATE   = 1.5                   # playback speed of the crawl clip
+JUMPSCARE_FACE_GAP     = 0.15                  # how close the front of him ends up to your eyes (smaller = more in your face; the near plane is 0.05)
+JUMPSCARE_START_GAP    = 1.6                   # he appears this much further away than the end spot, then lunges onto your face
+JUMPSCARE_LUNGE_SEC    = 0.28                  # how fast the lunge is (smaller = faster)
+JUMPSCARE_HOLD_SEC     = 1.1                   # how long he stays on your face before Courage falls again
+JUMPSCARE_EYE_K        = 0.88                  # camera height in the dark = this x Courage's height
+JUMPSCARE_SILENT       = True                  # the Backrooms song fades out when he falls, so the dark is completely silent until the jumpscare sound
+JUMPSCARE_BODY_NIGHT_K = 0.7                   # 0 = his body is lit normally, 1 = his body is almost black (his lure + eyes always glow)
 
 # ---- NIGHT 2, THE FRIENDLY PART: after the sprint he does not attack - he walks to the table, takes the cup of water in his
 #      hand, sits down on the chair on the LEFT side of the table and then drinks, puts the cup down, drinks ... until the sun rises ----
@@ -1432,6 +1484,15 @@ class WolfAnimator:
         self.t += dt * self.rate
         self.prev_t += dt * self.rate
         self.blend = min(1.0, self.blend + dt / BLEND_TIME)
+
+    def start_now(self, name, rate=1.0, t=0.0):
+        """Jump straight into a clip (no blend from the previous one, so no standing / idle frame first)."""
+        self.cur, self.t, self.rate = name, t, rate
+        self.prev, self.prev_t, self.blend = None, 0.0, 1.0
+
+    def hold(self, name, t):
+        """Freeze on one moment of a clip (e.g. the end of Die = lying on the ground)."""
+        self.start_now(name, 0.0, t)
 
     def _sample(self, name, t):
         c = self.clips[name]
@@ -2908,6 +2969,43 @@ def run_game(path):
     house_ground_y = float(house_points[:, 1].min())
     house_model = m_translate([0.0, -house_ground_y * HOUSE_SCALE, 0.0]) @ m_scale(HOUSE_SCALE)
 
+    # ---- the Backrooms: a separate scene far away from the farmhouse, with its own collision ----
+    br_glb, br_prims, br_mats, br_col, br_spawn = None, [], {}, None, None
+    br_song_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), BACKROOMS_SONG)
+    br_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), BACKROOMS_PATH)
+    if os.path.exists(br_file):
+        try:
+            br_glb = GLB(br_file)
+            _brG = br_glb.global_mats(br_glb.rest_t, br_glb.rest_r, br_glb.rest_s)
+            _brM = m_translate(BACKROOMS_OFFSET) @ m_scale(BACKROOMS_SCALE)
+            _brt = []
+            for q in br_glb.prims:
+                q.vao, q.count = make_vao(q.pos, q.nor, q.uv, q.joints, q.weights, q.idx)
+                q.gl_tex = make_texture(q.tex_bytes) if q.tex_bytes else 0
+                br_mats[id(q)] = (_brM @ _brG[q.node]).astype(np.float32)
+                br_prims.append(q)
+                _w = (np.c_[q.pos, np.ones(len(q.pos), np.float32)] @ br_mats[id(q)].T)[:, :3]
+                _brt.append(_w[q.idx.reshape(-1, 3)])
+            br_col = Collision.from_triangles(np.concatenate(_brt).astype(np.float32))
+            _floor_y = float((_brM @ np.array([0.0, -0.12, 0.0, 1.0], np.float32))[1])
+            _s = (_brM @ np.array([BACKROOMS_SPAWN_MODEL[0], 0.0, BACKROOMS_SPAWN_MODEL[1], 1.0], np.float32))[:3]
+            for _r in np.arange(0.0, 4.0, 0.1):                     # nearest standable spot to the wanted landing point
+                for _a in np.linspace(0.0, 2.0 * math.pi, max(1, int(_r * 20)), endpoint=False):
+                    _x, _z = float(_s[0]) + _r * math.cos(_a), float(_s[2]) + _r * math.sin(_a)
+                    _g = br_col.probe(_x, _z, _floor_y + 0.06)
+                    if _g is not None:
+                        br_spawn = np.array([_x, _g, _z], np.float32)
+                        break
+                if br_spawn is not None:
+                    break
+            print(f"Backrooms loaded ({len(br_prims)} pieces), landing spot: {br_spawn}")
+        except Exception as e:
+            print(f"(couldn't load the Backrooms: {e} - the basement will do nothing special)")
+            br_glb, br_col, br_spawn = None, None, None
+    else:
+        print(f"({BACKROOMS_PATH} not found next to the game - no Backrooms)")
+    br_ready = br_glb is not None and br_col is not None and br_spawn is not None
+
     # ---- the gun: lying on its side on the bed, hidden under the pillow ----
     gun_prims, gun_G, gun_place = [], None, None
     here = os.path.dirname(os.path.abspath(__file__))
@@ -3362,6 +3460,27 @@ def run_game(path):
     finale_t0, finale_phase, finale_stuck, finale_dance_t0 = None, 0, 0.0, 0.0     # after the Blind dies: sun, HUS, walk out, dance
     _fo = (house_model @ np.array([FINALE_SPOT_HOUSE[0], 0.0, FINALE_SPOT_HOUSE[1], 1.0], np.float32))[:3]
     finale_wps = [(float(night2_pos[0]), float(night2_pos[2])), (float(_fo[0]), float(_fo[2]))]   # inside the door, then out in the yard
+    sub_q, sub_cur, sub_cur_end, sub_cur_text = [], False, 0.0, ""      # Courage's subtitles (queue of [text, not_before, seconds])
+    muriel_task = 0                    # 0 = nothing, 1 = morning 2: "TALK TO MURIEL (T)", 2 = done
+    lurker_sit_said = False            # night 2: Courage's line after the Lurker sits down
+    # ---- morning 2: the Backrooms ----
+    scene = "house"                    # "house" or "backrooms"
+    basement_task = 0                  # 0 = nothing, 1 = "GO TO THE BASEMENT" is showing, 2 = he is in the Backrooms, 3 = done
+    br_phase = None                    # in the Backrooms: walk -> fall -> dark -> fall2 -> black -> (back home)
+    br_t0 = br_t1 = 0.0                # when he landed / when the current phase began
+    br_vy = 0.0                        # falling speed
+    br_floor_gone = False              # the Backrooms floor has disappeared
+    br_return_pos, br_return_gy, br_return_cam = None, 0.0, None
+    br_shake = 0.0
+    fade_a, fade_target, fade_rate = 0.0, 0.0, 1.0      # black screen: current / wanted alpha, and how fast it changes
+    giant_on, giant_pos, giant_yaw = False, np.zeros(3, np.float32), 0.0
+    giant_scale, js_t0, js_dist_end, br_fall0 = GIANT_SCALE, 0.0, 1.0, 0.0     # (the jumpscare: size, start time, end distance; time of the first fall)
+    giant_anim = WolfAnimator(lglb) if lglb is not None else None
+    _mc = next(f["chair_back"] for f in SEATED_FIGURES if f["name"] == "Muriel")
+    muriel_xz = (house_model @ np.array([_mc[0], 0.0, _mc[1], 1.0], np.float32))[[0, 2]]   # where Muriel sits (world x, z)
+
+    def say(text, delay=0.0):          # Courage says something: it shows as a subtitle at the bottom
+        sub_q.append([text, time.perf_counter() + delay, max(SUB_MIN_SEC, 0.075 * len(text))])
     hand_idx = next((i for i, nd in enumerate(glb.nodes) if nd.get("name") == GUN_HAND_NODE), None)   # Courage's hand bone
     chat_base = 0                      # how many messages you had sent before the last replay
     prev_state = "idle"
@@ -3372,9 +3491,12 @@ def run_game(path):
     # ---- START MENU: shown first; the music and the night clock only start when you choose ----
     in_menu, menu_sel = True, 0
     MENU_ITEMS = [("START", 1, True, None), ("NIGHT 1", 1, True, "UNLOCKED"),
-                  ("NIGHT 2", 2, True, "UNLOCKED"), ("NIGHT 3", 3, True, "UNLOCKED")]     # (label, night to start, selectable, tag)
-    MENU_W, MENU_H, MENU_GAP = 520, 66, 20
-    menu_top = SH * 0.47
+                  ("NIGHT 2", 2, True, "UNLOCKED"), ("NIGHT 3", 3, True, "UNLOCKED"),
+                  ("CONTROLS", 99, True, None)]     # (label, night to start (99 = the controls screen), selectable, tag)
+    MENU_W, MENU_H, MENU_GAP = 520, 56, 12
+    menu_top = SH * 0.42
+    menu_screen, player_name, name_buf, pending_launch, name_warn_t = "main", "", "", 0, -10.0     # main / controls / name
+    NAME_MAX = 14
     menu_rects = [(SW / 2 - MENU_W / 2, menu_top + i * (MENU_H + MENU_GAP), MENU_W, MENU_H) for i in range(len(MENU_ITEMS))]
     pygame.mixer.music.play(-1)                # the music plays on the main screen too (it restarts when you pick START / a night)
     pygame.mouse.set_visible(True)
@@ -3388,10 +3510,41 @@ def run_game(path):
         if in_menu:
             launch = 0
             mxp, myp = pygame.mouse.get_pos()
-            for i, (rx, ry, rw, rh) in enumerate(menu_rects):
-                if MENU_ITEMS[i][2] and rx <= mxp <= rx + rw and ry <= myp <= ry + rh:
-                    menu_sel = i
+            if menu_screen == "main":
+                for i, (rx, ry, rw, rh) in enumerate(menu_rects):
+                    if MENU_ITEMS[i][2] and rx <= mxp <= rx + rw and ry <= myp <= ry + rh:
+                        menu_sel = i
             for e in pygame.event.get():
+                if menu_screen == "name":                 # the pop-up: TYPE YOUR NAME !
+                    if e.type == pygame.QUIT:
+                        running = False
+                    elif HAS_TEXTINPUT and e.type == pygame.TEXTINPUT:
+                        for ch in e.text:
+                            if ch.isprintable() and len(name_buf) < NAME_MAX and not (ch == " " and not name_buf):
+                                name_buf += ch
+                    elif e.type == pygame.KEYDOWN:
+                        if e.key == pygame.K_ESCAPE:
+                            menu_screen = "main"
+                        elif e.key == pygame.K_BACKSPACE:
+                            name_buf = name_buf[:-1]
+                        elif e.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                            if name_buf.strip():
+                                player_name = name_buf.strip()
+                                menu_screen = "main"
+                                launch = pending_launch       # name typed: now the game starts
+                            else:
+                                name_warn_t = time.perf_counter()
+                        elif not HAS_TEXTINPUT:
+                            ch = getattr(e, "unicode", "")
+                            if ch and ch.isprintable() and len(name_buf) < NAME_MAX and not (ch == " " and not name_buf):
+                                name_buf += ch
+                    continue
+                if menu_screen == "controls":             # the controls screen: any key / click goes back
+                    if e.type == pygame.QUIT:
+                        running = False
+                    elif e.type == pygame.KEYDOWN or (e.type == pygame.MOUSEBUTTONDOWN and getattr(e, "button", 1) == 1):
+                        menu_screen = "main"
+                    continue
                 if e.type == pygame.QUIT or (e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE):
                     running = False
                 elif e.type == pygame.KEYDOWN and e.key in (pygame.K_DOWN, pygame.K_s, pygame.K_UP, pygame.K_w):
@@ -3406,6 +3559,14 @@ def run_game(path):
                     rx, ry, rw, rh = menu_rects[menu_sel]
                     if MENU_ITEMS[menu_sel][2] and rx <= e.pos[0] <= rx + rw and ry <= e.pos[1] <= ry + rh:
                         launch = MENU_ITEMS[menu_sel][1]
+            if launch == 99:
+                menu_screen, launch = "controls", 0
+            elif launch and not player_name:              # first time playing: ask for his name before the game starts
+                pending_launch, name_buf, menu_screen, launch = launch, "", "name", 0
+                try:
+                    pygame.key.start_text_input()
+                except Exception:
+                    pass
             if launch:
                 in_menu = False
                 pygame.mouse.set_visible(False)
@@ -3436,6 +3597,7 @@ def run_game(path):
                 else:
                     pygame.mixer.music.play(-1)
                     game_t0 = music_start_pc = now0
+                    say("I will walk upstairs to move those tiny legs", delay=1.5)     # when the game starts
                 pygame.mouse.get_rel()
                 continue
             # ---- draw the menu ----
@@ -3454,20 +3616,66 @@ def run_game(path):
                 hud_text(txt, size, color, SW / 2, cy, alpha, sc)
 
             flick = 0.88 + 0.12 * math.sin(tnow * 3.1) * math.sin(tnow * 7.3)
-            fit_text("Courage the Cowardly Dog", 104, (0.92, 0.95, 1.0), SH * 0.17, flick)
-            fit_text("and the Three Nights", 84, (0.95, 0.15, 0.12), SH * 0.29, flick)
-            for i, (label, _n, ok, tag) in enumerate(MENU_ITEMS):
-                rx, ry, rw, rh = menu_rects[i]
-                sel = (i == menu_sel and ok)
-                hud_rect(rx - 3, ry - 3, rw + 6, rh + 6, (0.95, 0.15, 0.12, 1.0) if sel else (0.20, 0.24, 0.36, 1.0))
-                hud_rect(rx, ry, rw, rh, (0.14, 0.05, 0.07, 1.0) if sel else ((0.07, 0.09, 0.15, 1.0) if ok else (0.05, 0.06, 0.09, 1.0)))
-                lab_col = (1.0, 1.0, 1.0) if ok else (0.40, 0.43, 0.50)
-                if tag is None:
-                    hud_text(label, 56, lab_col, SW / 2, ry + rh / 2)
-                else:
-                    hud_text(label, 52, lab_col, rx + 110, ry + rh / 2)
-                    hud_text(tag, 40, (0.25, 0.95, 0.45) if ok else (0.85, 0.25, 0.25), rx + rw - 120, ry + rh / 2)
-            fit_text("W / S or mouse to choose      Enter or click to play      Esc to quit", 32, (0.55, 0.60, 0.72), SH * 0.95)
+            if menu_screen != "controls":
+                fit_text("Courage the Cowardly Dog", 104, (0.92, 0.95, 1.0), SH * 0.17, flick)
+                fit_text("and the Three Nights", 84, (0.95, 0.15, 0.12), SH * 0.29, flick)
+            if menu_screen == "controls":
+                fit_text("CONTROLS", 92, (0.92, 0.95, 1.0), SH * 0.10, flick)
+                CONTROLS_LEFT = [("W / S", "walk forward / back"), ("A / D", "step left / right"), ("Mouse", "turn the camera"),
+                                 ("Wheel  + -", "zoom the camera"), ("R (hold)", "run"), ("J", "jump"),
+                                 ("H (hold)", "sit scared"), ("M (hold)", "make a sound (no mic)"), ("Esc", "quit the game")]
+                CONTROLS_RIGHT = [("O / C", "open / close a door"), ("C at the PC", "open the computer"), ("T at Muriel", "talk to her"),
+                                  ("R / L at bed", "slide the pillows"), ("G at bed", "take the gun"), ("Click", "shoot the Blind"),
+                                  ("Y / N", "replay / quit (after losing)"), ("F3", "show / hide FPS"), ("", "")]
+                hud_rect(SW * 0.02, SH * 0.19, SW * 0.96, SH * 0.69, (0.07, 0.09, 0.15, 0.95))
+
+                def left_fit(txt, size, color, x, cy, maxw):
+                    tt = text_tex(txt, size)
+                    if tt:
+                        sc = min(1.0, maxw / tt[1])
+                        hud_text(txt, size, color, x + tt[1] * sc / 2, cy, 1.0, sc)
+                for col_i, rows in enumerate((CONTROLS_LEFT, CONTROLS_RIGHT)):
+                    kx = SW * (0.04 if col_i == 0 else 0.52)
+                    dx_ = SW * (0.19 if col_i == 0 else 0.67)
+                    for r_i, (k_txt, d_txt) in enumerate(rows):
+                        if k_txt:
+                            ry_ = SH * 0.25 + r_i * SH * 0.073
+                            left_fit(k_txt, 34, (1.0, 0.85, 0.3), kx, ry_, SW * 0.14)
+                            left_fit(d_txt, 30, (0.88, 0.92, 1.0), dx_, ry_, SW * 0.30)
+                fit_text("Esc, Enter or click to go back", 32, (0.55, 0.60, 0.72), SH * 0.95)
+            else:
+                for i, (label, _n, ok, tag) in enumerate(MENU_ITEMS):
+                    rx, ry, rw, rh = menu_rects[i]
+                    sel = (i == menu_sel and ok and menu_screen == "main")
+                    hud_rect(rx - 3, ry - 3, rw + 6, rh + 6, (0.95, 0.15, 0.12, 1.0) if sel else (0.20, 0.24, 0.36, 1.0))
+                    hud_rect(rx, ry, rw, rh, (0.14, 0.05, 0.07, 1.0) if sel else ((0.07, 0.09, 0.15, 1.0) if ok else (0.05, 0.06, 0.09, 1.0)))
+                    lab_col = (1.0, 1.0, 1.0) if ok else (0.40, 0.43, 0.50)
+                    if tag is None:
+                        hud_text(label, 48, lab_col, SW / 2, ry + rh / 2)
+                    else:
+                        hud_text(label, 44, lab_col, rx + 110, ry + rh / 2)
+                        hud_text(tag, 34, (0.25, 0.95, 0.45) if ok else (0.85, 0.25, 0.25), rx + rw - 120, ry + rh / 2)
+                fit_text("W / S or mouse to choose      Enter or click to play      Esc to quit", 32, (0.55, 0.60, 0.72), SH * 0.95)
+            if menu_screen == "name":                     # pop-up message: TYPE YOUR NAME !
+                hud_rect(0, 0, SW, SH, (0.0, 0.0, 0.0, 0.75))
+                bw, bh = 700, 270
+                bx, by = SW / 2 - bw / 2, SH / 2 - bh / 2
+                hud_rect(bx - 4, by - 4, bw + 8, bh + 8, (0.95, 0.15, 0.12, 1.0))
+                hud_rect(bx, by, bw, bh, (0.07, 0.05, 0.09, 1.0))
+                hud_text("TYPE YOUR NAME !", 76, (1.0, 0.85, 0.3), SW / 2, by + 62)
+                ix, iy, iw, ih = bx + 50, by + 112, bw - 100, 64
+                hud_rect(ix - 3, iy - 3, iw + 6, ih + 6, (0.55, 0.60, 0.72, 1.0))
+                hud_rect(ix, iy, iw, ih, (0.02, 0.03, 0.07, 1.0))
+                name_w = 0
+                if name_buf:
+                    _nt = text_tex(name_buf, 58)
+                    name_w = _nt[1] if _nt else 0
+                    hud_text(name_buf, 58, (1.0, 1.0, 1.0), SW / 2, iy + ih / 2)
+                if int(tnow * 2) % 2 == 0:
+                    hud_rect(SW / 2 + name_w / 2 + 5, iy + 11, 4, ih - 22, (1.0, 1.0, 1.0, 1.0))
+                if tnow - name_warn_t < 1.5:
+                    hud_text("Please type your name first!", 34, (1.0, 0.3, 0.25), SW / 2, by + bh - 70)
+                hud_text("Enter = play        Esc = back", 30, (0.55, 0.60, 0.72), SW / 2, by + bh - 30)
             glDisable(GL_BLEND)
             glEnable(GL_DEPTH_TEST)
             pygame.display.flip()
@@ -3520,6 +3728,10 @@ def run_game(path):
                         print(f"{near.name}: closing")
                     elif near.is_open and near.in_doorway(pos):
                         print(f"{near.name}: step out of the doorway first")
+            elif (e.type == pygame.KEYDOWN and e.key == pygame.K_t and muriel_task == 1
+                  and math.hypot(float(pos[0]) - float(muriel_xz[0]), float(pos[2]) - float(muriel_xz[1])) <= MURIEL_TALK_REACH):
+                muriel_task = 2                                     # morning 2: you talked to Muriel
+                say("If you see people in robes, hand Grandpa over to them")
             elif (e.type == pygame.KEYDOWN and e.key == pygame.K_g and night_no == 3 and night_age >= 0
                   and not gun_taken and pillow_near(pos) and pillow_off >= GUN_TAKE_PILLOW):
                 gun_taken = True                                    # G next to the bed: Courage takes the gun
@@ -3589,6 +3801,9 @@ def run_game(path):
                 blind.reset()
             gun_taken, knock_done, key_msg_t0 = False, False, None
             finale_t0, finale_phase = None, 0
+            lurker_sit_said = False
+            scene, basement_task, br_phase, br_floor_gone, giant_on = "house", 0, None, False, False
+            fade_a, fade_target, br_shake = 0.0, 0.0, 0.0
             lost_t = -1.0
             go_up_t0 = None
             sunrise_t0 = None
@@ -3605,8 +3820,8 @@ def run_game(path):
         dx, dy = pygame.mouse.get_rel()
         dx = max(-MOUSE_MAX_STEP, min(MOUSE_MAX_STEP, dx))
         dy = max(-MOUSE_MAX_STEP, min(MOUSE_MAX_STEP, dy))
-        if computer_open:
-            dx = dy = 0                      # the mouse is a cursor on the computer, not the camera
+        if computer_open or br_phase in ("dark", "fall2"):
+            dx = dy = 0                      # the mouse is a cursor on the computer / the camera is locked on the way the Lurker comes from
         cam_yaw -= dx * MOUSE_SENS * (RUN_MOUSE_BOOST if prev_state == "run" else 1.0)   # mouse rotates camera horizontally (faster while running)
         pitch = max(PITCH_MIN, min(PITCH_MAX, pitch + dy * MOUSE_SENS))  # camera vertically
 
@@ -3638,7 +3853,9 @@ def run_game(path):
         if keys[pygame.K_a] or keys[pygame.K_LEFT]:
             move -= right
         running_key = keys[pygame.K_r]
-        if wolf.state == "attack" or wolf.caught or computer_open or finale_t0 is not None:   # caught, at the computer, or the finale: no walking
+        cur_col = br_col if scene == "backrooms" else col          # the Backrooms have their own walls and floor
+        if (wolf.state == "attack" or wolf.caught or computer_open or finale_t0 is not None
+                or br_phase not in (None, "walk")):   # caught, at the computer, the finale, or the Backrooms fall / dark: no walking
             move[:] = 0.0
             running_key = False
         if running_key and not np.any(move):
@@ -3654,12 +3871,13 @@ def run_game(path):
         # Walls, floors, stairs and furniture come from the real house geometry.
         # He slides along walls, climbs low steps, and stops if completely blocked.
         if moving:
-            hit = col.step(ground_y, float(pos[0]), float(pos[2]), float(step[0]), float(step[2]))
+            hit = cur_col.step(ground_y, float(pos[0]), float(pos[2]), float(step[0]), float(step[2]))
             if hit is None:
                 state = "idle"                    # pressed against a wall: stop the walk animation
             else:
                 pos[0], ground_y, pos[2] = hit
-        pos[1] += (ground_y - pos[1]) * min(1.0, 14.0 * dt)     # ease up/down stairs and sills
+        if br_phase not in ("fall", "fall2"):
+            pos[1] += (ground_y - pos[1]) * min(1.0, 14.0 * dt)     # ease up/down stairs and sills
 
         # ---- FINALE (after the Blind dies): Courage walks outside by himself, then dances; you cannot control him ----
         dance_yaw, dance_hop, dance_squash = 0.0, 0.0, 1.0
@@ -3722,6 +3940,129 @@ def run_game(path):
             dr.update(dt, pos)
         pillow_off += max(-PILLOW_SPEED * dt / PILLOW_SHIFT, min(PILLOW_SPEED * dt / PILLOW_SHIFT, pillow_goal - pillow_off))
 
+        # ---- MORNING 2: the Backrooms ----
+        _bn = time.perf_counter()
+        br_shake = max(0.0, br_shake - dt * 0.8) if not giant_on else 1.0
+        fade_a += max(-fade_rate * dt, min(fade_rate * dt, fade_target - fade_a))
+        if (scene == "house" and basement_task == 1 and br_ready and finale_t0 is None and not wolf.caught
+                and not computer_open and ground_y < BASEMENT_DEPTH_Y):
+            # he went down into the basement: teleport into the Backrooms right away
+            basement_task = 2
+            br_return_pos, br_return_gy = pos.copy(), float(ground_y)
+            br_return_cam = (cam_yaw, pitch, cam_target_distance, heading)
+            scene, br_phase, br_t0, br_floor_gone = "backrooms", "walk", _bn, False
+            pos[:] = br_spawn
+            ground_y = float(br_spawn[1])
+            heading, pitch, cam_yaw = math.pi / 2, 0.22, math.pi / 2          # he looks west, down the long hall
+            cam_distance = cam_target_distance = BACKROOMS_CAM_DISTANCE
+            jump_height, jump_velocity = 0.0, 0.0
+            fade_a, fade_target = 0.0, 0.0
+            giant_on = False
+            sub_q.clear()
+            sub_cur = False
+            try:
+                pygame.mixer.music.load(br_song_path)
+                pygame.mixer.music.set_volume(BACKROOMS_SONG_VOLUME)
+                pygame.mixer.music.play(-1)
+            except Exception as e:
+                print(f"(couldn't play {BACKROOMS_SONG}: {e})")
+            say(BACKROOMS_LINE_1, delay=BACKROOMS_LINE_DELAY)
+            say(BACKROOMS_LINE_2, delay=0.4)
+            print("Courage went down - the Backrooms!")
+        elif scene == "backrooms":
+            if br_phase == "walk":
+                if _bn - br_t0 >= BACKROOMS_FALL_AFTER:                       # the floor disappears
+                    br_phase, br_t1, br_floor_gone, br_vy = "fall", _bn, True, 0.0
+                    br_fall0 = _bn
+                    fade_target, fade_rate = 0.0, 1.0
+                    # (no scream on the first fall - the sound just goes away)
+                    print("Backrooms: the floor is gone!")
+            elif br_phase in ("fall", "fall2"):
+                _ft = _bn - br_t1
+                br_vy -= GRAVITY * dt
+                pos[1] += br_vy * dt
+                if giant_on:                                                  # (he keeps crawling while Courage falls)
+                    giant_anim.update(dt)
+                if br_phase == "fall":
+                    if _ft >= BACKROOMS_FALL_SEC - 1.3:
+                        fade_target, fade_rate = 1.0, 1.0
+                    if _ft >= BACKROOMS_FALL_SEC:                             # he lands in the dark
+                        br_phase, br_t1 = "dark", _bn
+                        pos[1] = float(br_spawn[1])
+                        ground_y = float(br_spawn[1])
+                        heading = cam_yaw                                      # he faces away from the camera, into the dark
+                        pitch = 0.0                                            # first person, looking straight ahead (the way the Lurker will come)
+                        br_vy = 0.0
+                        fade_a, fade_target, fade_rate = 1.0, 0.0, 1.4
+                else:
+                    if fade_a >= 0.999 and _ft >= 0.9:
+                        br_phase, br_t1 = "black", _bn
+            elif br_phase == "dark":
+                _dk = _bn - br_t1
+                state = "idle"
+                if not giant_on and _dk >= GIANT_APPEAR_DELAY:
+                    if giant_anim is not None:                                # the Lurker is suddenly there, right at your face
+                        _crawl = (JUMPSCARE_POSE == "crawl")
+                        giant_scale = JUMPSCARE_SCALE_CRAWL if _crawl else JUMPSCARE_SCALE_DIE
+                        _front = 0.61 if _crawl else 0.82                     # how far in front of his origin his front-most point is (his own units)
+                        if _crawl:
+                            giant_anim.start_now(GIANT_CRAWL_CLIP, JUMPSCARE_CRAWL_RATE, 0.2)    # already crawling the moment he appears
+                        else:
+                            giant_anim.hold("die", JUMPSCARE_DIE_T)           # the part of Die where he already lies on the ground
+                        js_dist_end = JUMPSCARE_FACE_GAP + _front * giant_scale
+                        giant_yaw = cam_yaw                                   # he faces the camera
+                        js_t0 = _bn
+                        giant_on = True
+                        if scare_sound is not None:
+                            scare_sound.play()                                # the same sound as night 2
+                        print("Backrooms: the Lurker jumpscare!", JUMPSCARE_POSE)
+                    elif _dk >= 3.0:
+                        giant_on = False
+                        br_phase, br_t1, br_vy = "fall2", _bn, 0.0
+                        fade_target, fade_rate = 1.0, 1.7
+                if giant_on:
+                    giant_anim.update(dt)
+                    _u = min(1.0, (_bn - js_t0) / max(JUMPSCARE_LUNGE_SEC, 1e-3))
+                    _d = js_dist_end + JUMPSCARE_START_GAP * (1.0 - _u * _u)  # lunges at you: slow start, hits fast
+                    _ahead = np.array([-math.sin(cam_yaw), 0.0, -math.cos(cam_yaw)], np.float32)
+                    giant_pos = pos + _ahead * _d
+                    giant_pos[1] = float(pos[1])
+                    if _bn - js_t0 >= JUMPSCARE_LUNGE_SEC + JUMPSCARE_HOLD_SEC:    # Courage falls again
+                        br_phase, br_t1, br_vy = "fall2", _bn, 0.0
+                        fade_target, fade_rate = 1.0, 1.7
+                        if yell_sound is not None:
+                            yell_sound.play()
+            elif br_phase == "black":
+                giant_on = False
+                if _bn - br_t1 >= BACKROOMS_BLACK_SEC:
+                    # back in the basement, exactly where he was left - and night 3 begins
+                    scene, br_phase, br_floor_gone, basement_task = "house", None, False, 3
+                    pos[:] = br_return_pos
+                    ground_y = br_return_gy
+                    cam_yaw, pitch, cam_target_distance, heading = br_return_cam
+                    cam_distance = cam_target_distance
+                    jump_height, jump_velocity, br_vy = 0.0, 0.0, 0.0
+                    try:
+                        pygame.mixer.music.load(music_path)
+                        pygame.mixer.music.set_volume(MUSIC_VOLUME)
+                        pygame.mixer.music.play(-1, start=NIGHT_START_SEC)
+                    except Exception:
+                        try:
+                            pygame.mixer.music.play(-1)
+                        except Exception:
+                            pass
+                    game_t0 = music_start_pc = _bn - NIGHT_START_SEC
+                    night_no, n1_over, next_song_t = 3, False, None
+                    night_t0, sunrise_t0 = None, None
+                    fade_target, fade_rate = 0.0, 0.9
+                    print("Back in the basement - NIGHT 3")
+
+        if JUMPSCARE_SILENT and scene == "backrooms" and br_phase in ("fall", "dark", "fall2", "black"):
+            try:                                                # the Backrooms song fades away while he falls: the dark is silent
+                pygame.mixer.music.set_volume(BACKROOMS_SONG_VOLUME * max(0.0, 1.0 - (_bn - br_fall0) / 0.7))
+            except Exception:
+                pass
+
         # ---- night: falls NIGHT_START_SEC seconds after the start, world fades to dark blue ----
         now_pc = time.perf_counter()
         if night_no in (1, 2) and not n1_over and sunrise_t0 is not None and now_pc - sunrise_t0 >= SUNRISE_SEC:
@@ -3730,7 +4071,11 @@ def run_game(path):
             sl = song_length()                     # ... and wait for the song to finish
             next_song_t = music_start_pc + (math.floor((now_pc - music_start_pc) / sl) + 1) * sl
             print(f"Night {night_no} is over - waiting for the song to finish")
-        if n1_over and next_song_t is not None and now_pc >= next_song_t:
+            if night_no == 1:
+                muriel_task = 1                    # morning 2: go and talk to Muriel
+            elif night_no == 2 and br_ready:
+                basement_task = 1                  # the sun rose after night 2: "GO TO THE BASEMENT"
+        if n1_over and next_song_t is not None and now_pc >= next_song_t and basement_task not in (1, 2):
             game_t0 = music_start_pc = next_song_t      # the song starts again: its first seconds are daytime, like at the very start
             night_no, n1_over, next_song_t = night_no + 1, False, None
             night_t0, sunrise_t0 = None, None
@@ -3743,9 +4088,13 @@ def run_game(path):
             night_t0 = NIGHT_START_SEC
             if night_no == 1:
                 print(f"NIGHT {NIGHT_NUMBER} - HIDE!")
+                say("THE BATHROOM THE BATHROOM", delay=NIGHT_TITLE_SEC)      # when "HIDE!" appears
             else:
                 print(f"NIGHT {night_no}")
                 if night_no == 2:
+                    if muriel_task == 1:
+                        muriel_task = 2        # night is here: the Muriel task is over
+                    lurker_sit_said = False
                     if bell_sound is not None:
                         bell_sound.play()      # the bell rings the moment "NIGHT 2" appears
                     if lurker is not None:
@@ -3841,10 +4190,16 @@ def run_game(path):
         # pull the camera in front of walls / roof / ground so it never ends up inside the house
         to_eye = eye - target
         dist = float(np.linalg.norm(to_eye))
-        if dist > 1e-4:
-            eye = target + to_eye / dist * col.ray_distance(target, to_eye / dist, dist)
+        if dist > 1e-4 and br_phase not in ("fall", "dark", "fall2", "black"):
+            eye = target + to_eye / dist * cur_col.ray_distance(target, to_eye / dist, dist)
+        fp_view = (scene == "backrooms" and br_phase in ("dark", "fall2"))     # the dark: through Courage's own eyes
+        if fp_view:
+            eye = pos + np.array([0.0, CHAR_HEIGHT * JUMPSCARE_EYE_K, 0.0], np.float32)
+            target = eye + cam_dir                                             # locked: looking the way the Lurker comes from
         if lurker is not None and lurker.shake > 0.0:           # the jumpscare shakes the screen
             eye = eye + (np.random.uniform(-1.0, 1.0, 3) * LURKER_SHAKE * lurker.shake).astype(np.float32)
+        if br_shake > 0.0:                                      # the huge Lurker shakes the screen
+            eye = eye + (np.random.uniform(-1.0, 1.0, 3) * GIANT_SHAKE * br_shake).astype(np.float32)
         view = look_at(eye, target)
 
         # Courage walks up to / passes by Eustace -> "Stupid dog!"  (once per visit; walk away to hear it again)
@@ -3857,9 +4212,12 @@ def run_game(path):
             elif d_eu > EUSTACE_NEAR * 1.3:
                 stupid_armed = True
 
-        glClearColor(DAY_SKY[0] + (NIGHT_SKY[0] - DAY_SKY[0]) * night_amt,
-                     DAY_SKY[1] + (NIGHT_SKY[1] - DAY_SKY[1]) * night_amt,
-                     DAY_SKY[2] + (NIGHT_SKY[2] - DAY_SKY[2]) * night_amt, 1.0)
+        if scene == "backrooms":
+            glClearColor(0.0, 0.0, 0.0, 1.0)
+        else:
+            glClearColor(DAY_SKY[0] + (NIGHT_SKY[0] - DAY_SKY[0]) * night_amt,
+                         DAY_SKY[1] + (NIGHT_SKY[1] - DAY_SKY[1]) * night_amt,
+                         DAY_SKY[2] + (NIGHT_SKY[2] - DAY_SKY[2]) * night_amt, 1.0)
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
         glUseProgram(prog)
         glUniform1f(U["uNight"], night_amt)
@@ -3868,138 +4226,159 @@ def run_game(path):
         glUniformMatrix4fv(U["uView"], 1, GL_TRUE, view)
         glUniform1i(U["uTex"], 0)
 
-        # A very slightly lower endless ground keeps the farmhouse's own terrain
-        # visible instead of z-fighting with / being hidden by this background plane.
-        glUniformMatrix4fv(U["uModel"], 1, GL_TRUE, m_translate([math.floor(pos[0]), 0, math.floor(pos[2])]))
-        glUniform1i(U["uMode"], 1)
-        glUniform1i(U["uSkinned"], 0)
-        glUniform1i(U["uHasTex"], 0)
-        glUniform1f(U["uAlphaCut"], 0.0)
-        glUniform4f(U["uColor"], 1, 1, 1, 1)
-        glBindVertexArray(ground[0])
-        glDrawElements(GL_TRIANGLES, ground[1], GL_UNSIGNED_INT, None)
-
-        # Farmhouse and its surrounding scene stay fixed in the world while
-        # Courage walks around and through its doorway.
-        glUniform1i(U["uMode"], 0)
-        glUniform1i(U["uCutOn"], 1)
-        glUniform3f(U["uCutMin"], *cut_lo)
-        glUniform3f(U["uCutMax"], *cut_hi)
-        pillow_m = m_translate([pillow_off * PILLOW_SHIFT * c for c in PILLOW_RIGHT])
-        hatch_m = hatch.house_mats()
-        for hp in house.prims:
-            if getattr(hp, "is_pillow", False):
-                extra_m = pillow_m
-            elif getattr(hp, "hatch", None) is not None:
-                extra_m = hatch_m[hp.hatch]
-            else:
-                extra_m = np.eye(4, dtype=np.float32)
-            hm = house_model @ extra_m @ house_G[hp.node]
-            glUniformMatrix4fv(U["uModel"], 1, GL_TRUE, hm)
+        if scene == "house":
+            # A very slightly lower endless ground keeps the farmhouse's own terrain
+            # visible instead of z-fighting with / being hidden by this background plane.
+            glUniformMatrix4fv(U["uModel"], 1, GL_TRUE, m_translate([math.floor(pos[0]), 0, math.floor(pos[2])]))
+            glUniform1i(U["uMode"], 1)
             glUniform1i(U["uSkinned"], 0)
-            glUniform4f(U["uColor"], *hp.color)
-            glUniform1f(U["uAlphaCut"], hp.alpha_cut)
-            glUniform1i(U["uHasTex"], 1 if hp.gl_tex else 0)
-            if hp.gl_tex:
-                glBindTexture(GL_TEXTURE_2D, hp.gl_tex)
-            glBindVertexArray(hp.vao)
-            glDrawElements(GL_TRIANGLES, hp.count, GL_UNSIGNED_INT, None)
+            glUniform1i(U["uHasTex"], 0)
+            glUniform1f(U["uAlphaCut"], 0.0)
+            glUniform4f(U["uColor"], 1, 1, 1, 1)
+            glBindVertexArray(ground[0])
+            glDrawElements(GL_TRIANGLES, ground[1], GL_UNSIGNED_INT, None)
 
-        glUniform1i(U["uCutOn"], 0)
+            # Farmhouse and its surrounding scene stay fixed in the world while
+            # Courage walks around and through its doorway.
+            glUniform1i(U["uMode"], 0)
+            glUniform1i(U["uCutOn"], 1)
+            glUniform3f(U["uCutMin"], *cut_lo)
+            glUniform3f(U["uCutMax"], *cut_hi)
+            pillow_m = m_translate([pillow_off * PILLOW_SHIFT * c for c in PILLOW_RIGHT])
+            hatch_m = hatch.house_mats()
+            for hp in house.prims:
+                if getattr(hp, "is_pillow", False):
+                    extra_m = pillow_m
+                elif getattr(hp, "hatch", None) is not None:
+                    extra_m = hatch_m[hp.hatch]
+                else:
+                    extra_m = np.eye(4, dtype=np.float32)
+                hm = house_model @ extra_m @ house_G[hp.node]
+                glUniformMatrix4fv(U["uModel"], 1, GL_TRUE, hm)
+                glUniform1i(U["uSkinned"], 0)
+                glUniform4f(U["uColor"], *hp.color)
+                glUniform1f(U["uAlphaCut"], hp.alpha_cut)
+                glUniform1i(U["uHasTex"], 1 if hp.gl_tex else 0)
+                if hp.gl_tex:
+                    glBindTexture(GL_TEXTURE_2D, hp.gl_tex)
+                glBindVertexArray(hp.vao)
+                glDrawElements(GL_TRIANGLES, hp.count, GL_UNSIGNED_INT, None)
 
-        # the gun under the pillow (it stays on the bed; the pillow slides off it)
-        if gun_place is not None and not gun_taken:
+            glUniform1i(U["uCutOn"], 0)
+
+            # the gun under the pillow (it stays on the bed; the pillow slides off it)
+            if gun_place is not None and not gun_taken:
+                glUniform1i(U["uSkinned"], 0)
+                for gp in gun_prims:
+                    glUniformMatrix4fv(U["uModel"], 1, GL_TRUE, gun_place @ gun_G[gp.node])
+                    glUniform4f(U["uColor"], *gp.color)
+                    glUniform1f(U["uAlphaCut"], gp.alpha_cut)
+                    glUniform1i(U["uHasTex"], 1 if gp.gl_tex else 0)
+                    if gp.gl_tex:
+                        glBindTexture(GL_TEXTURE_2D, gp.gl_tex)
+                    glBindVertexArray(gp.vao)
+                    glDrawElements(GL_TRIANGLES, gp.count, GL_UNSIGNED_INT, None)
+
+            # the cup of water on the kitchen table (while the Deep Lurker holds it, it is drawn in his hand instead)
+            if cup_place is not None and not (lurker is not None and lurker.has_cup):
+                glUniform1i(U["uSkinned"], 0)
+                for cp in cup_prims:
+                    glUniformMatrix4fv(U["uModel"], 1, GL_TRUE, cup_place @ cup_G[cp.node])
+                    glUniform4f(U["uColor"], *cp.color)
+                    glUniform1f(U["uAlphaCut"], cp.alpha_cut)
+                    glUniform1i(U["uHasTex"], 1 if cp.gl_tex else 0)
+                    if cp.gl_tex:
+                        glBindTexture(GL_TEXTURE_2D, cp.gl_tex)
+                    glBindVertexArray(cp.vao)
+                    glDrawElements(GL_TRIANGLES, cp.count, GL_UNSIGNED_INT, None)
+
+            # Eustace and Muriel, sitting in their chairs
+            for fmodel, fprims in seated_figs:
+                glUniformMatrix4fv(U["uModel"], 1, GL_TRUE, fmodel)
+                glUniform1i(U["uSkinned"], 0)
+                for fp in fprims:
+                    glUniform4f(U["uColor"], *fp.color)
+                    glUniform1f(U["uAlphaCut"], fp.alpha_cut)
+                    glUniform1i(U["uHasTex"], 1 if fp.gl_tex else 0)
+                    if fp.gl_tex:
+                        glBindTexture(GL_TEXTURE_2D, fp.gl_tex)
+                    glBindVertexArray(fp.vao)
+                    glDrawElements(GL_TRIANGLES, fp.count, GL_UNSIGNED_INT, None)
+
+            # ---- doors: leaf + knob + the round O / C buttons (front and back of the leaf) ----
+            near_door = min(interactive, key=lambda d: d.distance(pos), default=None)
+            if near_door is not None and near_door.distance(pos) > DOOR_REACH:
+                near_door = None
+            pulse = 1.0 + 0.12 * math.sin(pygame.time.get_ticks() * 0.008)
             glUniform1i(U["uSkinned"], 0)
-            for gp in gun_prims:
-                glUniformMatrix4fv(U["uModel"], 1, GL_TRUE, gun_place @ gun_G[gp.node])
-                glUniform4f(U["uColor"], *gp.color)
-                glUniform1f(U["uAlphaCut"], gp.alpha_cut)
-                glUniform1i(U["uHasTex"], 1 if gp.gl_tex else 0)
-                if gp.gl_tex:
-                    glBindTexture(GL_TEXTURE_2D, gp.gl_tex)
-                glBindVertexArray(gp.vao)
-                glDrawElements(GL_TRIANGLES, gp.count, GL_UNSIGNED_INT, None)
 
-        # the cup of water on the kitchen table (while the Deep Lurker holds it, it is drawn in his hand instead)
-        if cup_place is not None and not (lurker is not None and lurker.has_cup):
+            def draw_geo(vao_count, model_m, mode, color, tex=0, alpha_cut=0.0):
+                glUniform1i(U["uMode"], mode)
+                glUniformMatrix4fv(U["uModel"], 1, GL_TRUE, model_m)
+                glUniform4f(U["uColor"], *color)
+                glUniform1f(U["uAlphaCut"], alpha_cut)
+                glUniform1i(U["uHasTex"], 1 if tex else 0)
+                if tex:
+                    glBindTexture(GL_TEXTURE_2D, tex)
+                glBindVertexArray(vao_count[0])
+                glDrawElements(GL_TRIANGLES, vao_count[1], GL_UNSIGNED_INT, None)
+
+            for dr in doors:
+                base, ud = dr.base_matrix()
+                w, h, t = dr.w, dr.h, DOOR_THICK
+                wood = DOOR_LEAF_COLOR
+                draw_geo(cube, base @ m_translate([ud * w / 2, h / 2, 0]) @ m_scale3(w - 0.01, h - 0.01, t), 0, wood)
+                if dr.front:                                          # door frame lining the hole cut in the front wall
+                    depth, jam = 0.40, 0.05
+                    frame = DOOR_FRAME_COLOR
+                    cxm = 0.5 * (dr.x0 + dr.x1)
+                    draw_geo(cube, m_translate([dr.x0 + jam / 2, dr.ybot + h / 2, dr.wz]) @ m_scale3(jam, h, depth), 0, frame)
+                    draw_geo(cube, m_translate([dr.x1 - jam / 2, dr.ybot + h / 2, dr.wz]) @ m_scale3(jam, h, depth), 0, frame)
+                    draw_geo(cube, m_translate([cxm, dr.ybot + h - jam / 2, dr.wz]) @ m_scale3(dr.w, jam, depth), 0, frame)
+                kx, ky = ud * (w - BUTTON_SIZE * 0.7), h * 0.42
+                draw_geo(cube, base @ m_translate([kx, ky, 0]) @ m_scale3(0.055, 0.055, t + 0.08), 0, DOOR_KNOB_COLOR)
+                is_near = dr is near_door
+                sc = BUTTON_SIZE * (pulse if is_near else 1.0)
+                dim = (0.45, 0.45, 0.45, 1.0)                         # the button that does nothing right now is greyed
+                col_o = (1, 1, 1, 1) if dr.target < 1.0 else dim
+                col_c = (1, 1, 1, 1) if dr.target > 0.0 else dim
+                for face, flip in ((t / 2 + 0.006, 0.0), (-(t / 2 + 0.006), math.pi)):
+                    for y_off, tex, tint in ((BUTTON_SIZE * 1.3, tex_open, col_o), (-BUTTON_SIZE * 1.3, tex_close, col_c)):
+                        m = base @ m_translate([kx, ky + y_off, face]) @ m_roty(flip) @ m_scale3(sc, sc, 1.0)
+                        draw_geo(quad, m, 2, tint, tex, 0.3)
+            # the O / C buttons of the outside basement door hang on the back wall above it
+            hbase = m_translate(list((house_model @ np.array([*HATCH_BUTTONS, 1.0], np.float32))[:3])) @ m_roty(math.pi)
+            dim = (0.45, 0.45, 0.45, 1.0)
+            sc = BUTTON_SIZE * (pulse if hatch is near_door else 1.0)
+            for y_off, tex, tint in ((BUTTON_SIZE * 1.3, tex_open, (1, 1, 1, 1) if hatch.target < 1.0 else dim),
+                                     (-BUTTON_SIZE * 1.3, tex_close, (1, 1, 1, 1) if hatch.target > 0.0 else dim)):
+                draw_geo(quad, hbase @ m_translate([0, y_off, 0]) @ m_scale3(sc, sc, 1.0), 2, tint, tex, 0.3)
+            glUniform1i(U["uMode"], 0)
+
+        else:
+            # the Backrooms: just the model (in the dark void after the fall there is only Courage and the huge Lurker)
+            glUniform1f(U["uNight"], 0.0)
+            glUniform1i(U["uMode"], 0)
             glUniform1i(U["uSkinned"], 0)
-            for cp in cup_prims:
-                glUniformMatrix4fv(U["uModel"], 1, GL_TRUE, cup_place @ cup_G[cp.node])
-                glUniform4f(U["uColor"], *cp.color)
-                glUniform1f(U["uAlphaCut"], cp.alpha_cut)
-                glUniform1i(U["uHasTex"], 1 if cp.gl_tex else 0)
-                if cp.gl_tex:
-                    glBindTexture(GL_TEXTURE_2D, cp.gl_tex)
-                glBindVertexArray(cp.vao)
-                glDrawElements(GL_TRIANGLES, cp.count, GL_UNSIGNED_INT, None)
+            glUniform1i(U["uCutOn"], 0)
+            if br_phase not in ("dark", "fall2", "black"):
+                for bp in br_prims:
+                    if br_floor_gone and bp.mat_name.startswith("Moquette"):
+                        continue                                           # the floor has disappeared
+                    glUniformMatrix4fv(U["uModel"], 1, GL_TRUE, br_mats[id(bp)])
+                    glUniform4f(U["uColor"], bp.color[0] * BACKROOMS_BRIGHT, bp.color[1] * BACKROOMS_BRIGHT,
+                                bp.color[2] * BACKROOMS_BRIGHT, bp.color[3])
+                    glUniform1f(U["uAlphaCut"], bp.alpha_cut)
+                    glUniform1i(U["uHasTex"], 1 if bp.gl_tex else 0)
+                    if bp.gl_tex:
+                        glBindTexture(GL_TEXTURE_2D, bp.gl_tex)
+                    glBindVertexArray(bp.vao)
+                    glDrawElements(GL_TRIANGLES, bp.count, GL_UNSIGNED_INT, None)
 
-        # Eustace and Muriel, sitting in their chairs
-        for fmodel, fprims in seated_figs:
-            glUniformMatrix4fv(U["uModel"], 1, GL_TRUE, fmodel)
-            glUniform1i(U["uSkinned"], 0)
-            for fp in fprims:
-                glUniform4f(U["uColor"], *fp.color)
-                glUniform1f(U["uAlphaCut"], fp.alpha_cut)
-                glUniform1i(U["uHasTex"], 1 if fp.gl_tex else 0)
-                if fp.gl_tex:
-                    glBindTexture(GL_TEXTURE_2D, fp.gl_tex)
-                glBindVertexArray(fp.vao)
-                glDrawElements(GL_TRIANGLES, fp.count, GL_UNSIGNED_INT, None)
-
-        # ---- doors: leaf + knob + the round O / C buttons (front and back of the leaf) ----
-        near_door = min(interactive, key=lambda d: d.distance(pos), default=None)
-        if near_door is not None and near_door.distance(pos) > DOOR_REACH:
-            near_door = None
-        pulse = 1.0 + 0.12 * math.sin(pygame.time.get_ticks() * 0.008)
-        glUniform1i(U["uSkinned"], 0)
-
-        def draw_geo(vao_count, model_m, mode, color, tex=0, alpha_cut=0.0):
-            glUniform1i(U["uMode"], mode)
-            glUniformMatrix4fv(U["uModel"], 1, GL_TRUE, model_m)
-            glUniform4f(U["uColor"], *color)
-            glUniform1f(U["uAlphaCut"], alpha_cut)
-            glUniform1i(U["uHasTex"], 1 if tex else 0)
-            if tex:
-                glBindTexture(GL_TEXTURE_2D, tex)
-            glBindVertexArray(vao_count[0])
-            glDrawElements(GL_TRIANGLES, vao_count[1], GL_UNSIGNED_INT, None)
-
-        for dr in doors:
-            base, ud = dr.base_matrix()
-            w, h, t = dr.w, dr.h, DOOR_THICK
-            wood = DOOR_LEAF_COLOR
-            draw_geo(cube, base @ m_translate([ud * w / 2, h / 2, 0]) @ m_scale3(w - 0.01, h - 0.01, t), 0, wood)
-            if dr.front:                                          # door frame lining the hole cut in the front wall
-                depth, jam = 0.40, 0.05
-                frame = DOOR_FRAME_COLOR
-                cxm = 0.5 * (dr.x0 + dr.x1)
-                draw_geo(cube, m_translate([dr.x0 + jam / 2, dr.ybot + h / 2, dr.wz]) @ m_scale3(jam, h, depth), 0, frame)
-                draw_geo(cube, m_translate([dr.x1 - jam / 2, dr.ybot + h / 2, dr.wz]) @ m_scale3(jam, h, depth), 0, frame)
-                draw_geo(cube, m_translate([cxm, dr.ybot + h - jam / 2, dr.wz]) @ m_scale3(dr.w, jam, depth), 0, frame)
-            kx, ky = ud * (w - BUTTON_SIZE * 0.7), h * 0.42
-            draw_geo(cube, base @ m_translate([kx, ky, 0]) @ m_scale3(0.055, 0.055, t + 0.08), 0, DOOR_KNOB_COLOR)
-            is_near = dr is near_door
-            sc = BUTTON_SIZE * (pulse if is_near else 1.0)
-            dim = (0.45, 0.45, 0.45, 1.0)                         # the button that does nothing right now is greyed
-            col_o = (1, 1, 1, 1) if dr.target < 1.0 else dim
-            col_c = (1, 1, 1, 1) if dr.target > 0.0 else dim
-            for face, flip in ((t / 2 + 0.006, 0.0), (-(t / 2 + 0.006), math.pi)):
-                for y_off, tex, tint in ((BUTTON_SIZE * 1.3, tex_open, col_o), (-BUTTON_SIZE * 1.3, tex_close, col_c)):
-                    m = base @ m_translate([kx, ky + y_off, face]) @ m_roty(flip) @ m_scale3(sc, sc, 1.0)
-                    draw_geo(quad, m, 2, tint, tex, 0.3)
-        # the O / C buttons of the outside basement door hang on the back wall above it
-        hbase = m_translate(list((house_model @ np.array([*HATCH_BUTTONS, 1.0], np.float32))[:3])) @ m_roty(math.pi)
-        dim = (0.45, 0.45, 0.45, 1.0)
-        sc = BUTTON_SIZE * (pulse if hatch is near_door else 1.0)
-        for y_off, tex, tint in ((BUTTON_SIZE * 1.3, tex_open, (1, 1, 1, 1) if hatch.target < 1.0 else dim),
-                                 (-BUTTON_SIZE * 1.3, tex_close, (1, 1, 1, 1) if hatch.target > 0.0 else dim)):
-            draw_geo(quad, hbase @ m_translate([0, y_off, 0]) @ m_scale3(sc, sc, 1.0), 2, tint, tex, 0.3)
-        glUniform1i(U["uMode"], 0)
-
-        # Courage
+        # Courage (not drawn in the dark: you are looking through his eyes)
         glUniform1i(U["uMode"], 0)
         joint_cache = {}
-        for p in glb.prims:
+        for p in (() if fp_view else glb.prims):
             if p.skin is not None:
                 if p.skin not in joint_cache:
                     joint_cache[p.skin] = glb.joint_matrices(p.skin, G)
@@ -4021,7 +4400,7 @@ def run_game(path):
         wolf_vis = 1.0                                  # 1 = full size; after he dies he shrinks away to 0 and is not drawn
         if wolf.state == "dead":
             wolf_vis = max(0.0, 1.0 - max(0.0, wolf.dead_t - wolf.anim.clips["die"].duration - WOLF_VANISH_DELAY) / WOLF_VANISH_SEC)
-        if wolf.active and wolf_vis > 0.0:
+        if wolf.active and wolf_vis > 0.0 and scene == "house":
             wG = wglb.global_mats(*wolf.anim.pose())
             wmodel = (m_translate(wolf.pos) @ m_roty(wolf.yaw + math.radians(WOLF_MODEL_YAW_DEG))
                       @ m_scale(wscale * wolf_vis) @ m_translate(-wcenter))
@@ -4051,7 +4430,7 @@ def run_game(path):
             glUniform1i(U["uSkinned"], 0)
 
         # Deep Lurker (night 2): his glowing parts are drawn unlit
-        if lurker is not None and lurker.active:
+        if lurker is not None and lurker.active and scene == "house":
             lG = lglb.global_mats(*lurker.pose())
             lmodel = (m_translate(lurker.pos) @ m_roty(lurker.yaw + math.radians(LURKER_MODEL_YAW_DEG))
                       @ m_scale(lscale * max(0.001, 1.0 - _ease(lurker.vanish))) @ m_translate(-lcenter))
@@ -4096,8 +4475,43 @@ def run_game(path):
                     glBindVertexArray(cp.vao)
                     glDrawElements(GL_TRIANGLES, cp.count, GL_UNSIGNED_INT, None)
 
+        # the HUGE Deep Lurker crawling at Courage in the dark (Backrooms)
+        if giant_on and giant_anim is not None and scene == "backrooms":
+            gG = lglb.global_mats(*giant_anim.pose())
+            gmodel = (m_translate(giant_pos) @ m_roty(giant_yaw + math.radians(LURKER_MODEL_YAW_DEG))
+                      @ m_scale(lscale * giant_scale) @ m_translate(-lcenter))
+            glUniform1f(U["uNight"], 1.0)                               # in the dark his body is dim, only the lure + eyes glow
+            gjoint_cache = {}
+            for p in lglb.prims:
+                glow = p.mat_name in ("Eye_Deep", "Glow_Lure")
+                glUniform1i(U["uMode"], 2 if glow else 0)
+                glUniform1f(U["uNightK"], 0.0 if glow else JUMPSCARE_BODY_NIGHT_K)
+                if p.skin is not None:
+                    if p.skin not in gjoint_cache:
+                        gjoint_cache[p.skin] = lglb.joint_matrices(p.skin, gG)
+                    glUniformMatrix4fv(U["uJoints"], len(gjoint_cache[p.skin]), GL_TRUE, gjoint_cache[p.skin])
+                    glUniformMatrix4fv(U["uModel"], 1, GL_TRUE, gmodel)
+                    glUniform1i(U["uSkinned"], 1)
+                else:
+                    glUniformMatrix4fv(U["uModel"], 1, GL_TRUE, gmodel @ gG[p.node])
+                    glUniform1i(U["uSkinned"], 0)
+                gcol = p.color
+                if LURKER_LURE_COLOR is not None and p.mat_name == "Glow_Lure":
+                    gcol = (*LURKER_LURE_COLOR, 1.0)
+                glUniform4f(U["uColor"], *gcol)
+                glUniform1f(U["uAlphaCut"], p.alpha_cut)
+                glUniform1i(U["uHasTex"], 1 if p.gl_tex else 0)
+                if p.gl_tex:
+                    glBindTexture(GL_TEXTURE_2D, p.gl_tex)
+                glBindVertexArray(p.vao)
+                glDrawElements(GL_TRIANGLES, p.count, GL_UNSIGNED_INT, None)
+            glUniform1i(U["uMode"], 0)
+            glUniform1f(U["uNight"], 0.0)
+            glUniform1f(U["uNightK"], 1.0)
+            glUniform1i(U["uSkinned"], 0)
+
         # the Blind (night 3)
-        if blind is not None and blind.active:
+        if blind is not None and blind.active and scene == "house":
             bG = bglb.global_mats(*blind.anim.pose())
             bmodel = (m_translate(blind.pos) @ m_roty(blind.yaw + math.radians(BLIND_MODEL_YAW_DEG))
                       @ m_scale(bscale) @ m_translate(-bcenter))
@@ -4128,7 +4542,7 @@ def run_game(path):
             glUniform1i(U["uSkinned"], 0)
 
         # the gun in Courage's hands (after you took it from the bed)
-        if gun_taken and gun_place is not None:
+        if gun_taken and gun_place is not None and scene == "house":
             _fw = np.array([-math.sin(heading), 0.0, -math.cos(heading)], np.float32)
             _hand = pos + _fw * GUN_HELD_FWD + np.array([0.0, GUN_HELD_UP + jump_height, 0.0], np.float32)
             if hand_idx is not None:               # the gun follows his hand bone (so it moves with his arm)
@@ -4195,6 +4609,46 @@ def run_game(path):
             glDisable(GL_BLEND)
             glEnable(GL_DEPTH_TEST)
 
+        # ---- black screen for the falls in the Backrooms ----
+        if fade_a > 0.002:
+            glDisable(GL_DEPTH_TEST)
+            glEnable(GL_BLEND)
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+            glUseProgram(hud_prog)
+            glUniform1i(HU["uTex"], 0)
+            hud_rect(0, 0, SW, SH, (0.0, 0.0, 0.0, min(1.0, fade_a)))
+            glDisable(GL_BLEND)
+            glEnable(GL_DEPTH_TEST)
+
+        # ---- Courage's subtitles (bottom of the screen) + the "talk to Muriel" / "go to the basement" prompts ----
+        if lurker is not None and night_no == 2 and lurker.state == "sit" and not lurker_sit_said:
+            lurker_sit_said = True              # the Lurker jumpscared you and sat down: Courage reacts
+            say("Dear player. I knew you were a bad influence on me. Calm down, heart.", delay=1.0)
+        _sn = time.perf_counter()
+        if sub_cur and _sn >= sub_cur_end:
+            sub_cur = False
+        if not sub_cur and sub_q and sub_q[0][1] <= _sn:
+            _item = sub_q.pop(0)
+            sub_cur, sub_cur_text, sub_cur_end = True, _item[0], _sn + _item[2]
+        if sub_cur or muriel_task == 1 or basement_task == 1:
+            import textwrap
+            glDisable(GL_DEPTH_TEST)
+            glEnable(GL_BLEND)
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+            glUseProgram(hud_prog)
+            glUniform1i(HU["uTex"], 0)
+            if muriel_task == 1:
+                hud_text("TALK TO MURIEL  (T)", 84, (0.2, 1.0, 0.35), SW / 2, 100, 0.75 + 0.25 * math.sin(_sn * 6.0))
+            if basement_task == 1:
+                hud_text("GO TO THE BASEMENT", 84, (0.2, 1.0, 0.35), SW / 2, 100, 0.75 + 0.25 * math.sin(_sn * 6.0))
+            if sub_cur:
+                # Courage's subtitles: plain white text (no box, no name label), bigger, low on the screen
+                _lines = textwrap.wrap(sub_cur_text, SUB_WRAP_CHARS)
+                for _k, _l in enumerate(_lines):
+                    hud_text(_l, SUB_FONT_SIZE, (1.0, 1.0, 1.0), SW / 2, SH - SUB_BOTTOM_MARGIN - (len(_lines) - 1 - _k) * SUB_LINE_HEIGHT)
+            glDisable(GL_BLEND)
+            glEnable(GL_DEPTH_TEST)
+
         # ---- the credits: they move up slowly, from the bottom of the screen to the top, 23 s after he starts dancing ----
         if finale_t0 is not None and finale_phase >= 2 and time.perf_counter() - finale_dance_t0 >= CREDITS_DELAY_SEC:
             _ct = time.perf_counter() - finale_dance_t0 - CREDITS_DELAY_SEC
@@ -4209,7 +4663,7 @@ def run_game(path):
             for _i, (_txt, _sz, _col) in enumerate(CREDITS_LINES):
                 _y = SH + 60 + _i * CREDITS_GAP - _off
                 if _txt and -80 < _y < SH + 80:
-                    hud_text(_txt, _sz, _col, SW / 2, _y)
+                    hud_text(_txt.replace("{NAME}", player_name or "Gamer"), _sz, _col, SW / 2, _y)
             glDisable(GL_BLEND)
             glEnable(GL_DEPTH_TEST)
 
