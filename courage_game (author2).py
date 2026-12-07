@@ -246,6 +246,7 @@ BLIND_PATH           = "blind-stalker.glb"
 KNOCK_PATH           = "door-knock-sound-audiotrimmer.mp3"
 SHOT_PATH            = "awp-shoot-sound-effect-cs_go.mp3"
 HUS_PATH             = "HUS.mp3"                # the final song: starts the moment the Blind dies (and is the only music then)
+FINALE_DANCE_IN_PLACE = True                   # True: after the Blind dies Courage dances RIGHT WHERE HE STANDS (no black screen, no walking out). False: the old walk-out to the yard
 FINALE_WALK_DELAY    = 2.5                     # after the Blind dies, Courage waits this long, then walks outside by himself
 FINALE_SPOT_HOUSE    = (0.0, 9.0)              # house units (x, z): where he dances, out in front of the house
 MURIEL_TALK_REACH   = 1.2                     # morning 2: how close to Muriel you must stand to press T (world units)
@@ -325,6 +326,11 @@ BLIND_TIRE_BY_RUNNING = False                  # False: running does NOT tire hi
 BLIND_LIGHT_RANGE    = 3.2                     # the flashlight must be this close (world units) to hurt him ...
 BLIND_LIGHT_CONE_DEG = 20.0                    # ... and point this close (degrees) to his face / upper body
 BLIND_LIGHT_HEAD     = 0.75                    # how high on him the light must hit (0.75 = face / neck; fraction of his height)
+BLIND_PAIN_SOUND     = True                    # he screams (the same scream as at the door) the moment the light hits his face; his Roar animation plays while he is in pain
+BLIND_PAUSE_AT_COMPUTER = True                 # True: the Blind waits while you are chatting at the computer (so he can not hurt you there or get lost)
+BLIND_LOST_DIST      = 18.0                    # if he is further away than this ...
+BLIND_LOST_SEC       = 5.0                     # ... for this long (or stands stuck this long), he is never lost: he comes back onto your footsteps
+BLIND_LOST_RETURN_DIST = 5.0                   # ... this far behind you
 BLIND_LIGHT_HOLD_SEC = 0.4                     # keep the light on his face this long and he is in pain
 BLIND_TIRE_DECAY     = 1.5                     # while you do NOT run, the "tired" counter falls this fast (1 = same speed as it rises)
 BLIND_TIRED_SEC      = 4.0                     # how long he stays tired (your window to shoot him)
@@ -341,6 +347,7 @@ BLIND_SIGHT_RANGE    = 12.0                    # closer than this (and a clear l
 BLIND_FIGHT_RANGE    = 14.0                    # how far you can hit him with the gun
 BLIND_FIGHT_AIM_DEG  = 25.0                    # he must be inside this cone in front of you (the red cross turns on)
 SHOT_COOLDOWN        = 0.45                    # seconds between two shots
+SHOT_BUFFER_SEC      = 0.30                    # a click a moment BEFORE the gun is ready is remembered and fires the instant it is ready (so clicks are never lost)
 HEART_SIZE           = 46                      # hearts on the screen (pixels)
 
 # ---- MORNING 2: THE BACKROOMS ----
@@ -425,6 +432,7 @@ LURKER_CUP_IN_HAND     = (0.0, 0.0, 0.04)      # nudge the cup relative to his h
 
 # ---- Courage's yell (plays when you start running with R) ----
 YELL_PATH          = "courage-yell.mp3"
+YELL_ON_RUN        = False                 # False: Courage does NOT yell when you start running with R (the yell when he falls in the Backrooms stays)
 YELL_VOLUME        = 1.0
 COMPUTER_SOUND_PATH   = "courage-speak.mp3"   # plays ONLY the moment you press C next to the computer
 COMPUTER_SOUND_VOLUME = 1.0
@@ -2609,6 +2617,9 @@ class Blind:
         self.t = 0.0                             # seconds in the current state
         self.run_t = 0.0                         # how long you have been running (0 .. BLIND_TIRE_RUN_SEC)
         self.lit_t = 0.0                         # how long your flashlight has been on his face (0 .. BLIND_LIGHT_HOLD_SEC): then he is in pain
+        self.pain_event = False                  # True for one moment when the light starts to hurt him (the game plays his scream)
+        self.stuck_t = 0.0                       # how long he has been standing stuck / too far away (he is never lost)
+        self.far_t = 0.0
         self.claw_done = False
         self.trail, self.trail_t, self.blocked_t = [], 0.0, 0.0
         self.anim.cur, self.anim.t, self.anim.prev, self.anim.blend = "idle", 0.0, None, 1.0
@@ -2715,6 +2726,25 @@ class Blind:
                 if len(self.trail) > 1500:
                     self.trail.pop(0)
 
+    def _come_back(self, c):
+        """He got lost (stuck, or far away for too long): he shows up on YOUR footsteps a few steps behind you and chases again."""
+        self.stuck_t = self.far_t = 0.0
+        for k in range(len(self.trail) - 1, -1, -1):
+            q = self.trail[k]
+            if math.hypot(q[0] - float(c[0]), q[2] - float(c[2])) >= BLIND_LOST_RETURN_DIST:
+                self.pos = np.array([q[0], q[1], q[2]], np.float32)
+                self.gy = float(q[1])
+                del self.trail[:k + 1]
+                print("The Blind found his way back to you")
+                return
+        if self.trail:                           # no footstep that far behind you: the oldest one he still has (closer to you than he is)
+            q = self.trail[0]
+            if math.hypot(q[0] - float(c[0]), q[2] - float(c[2])) < math.hypot(float(self.pos[0]) - float(c[0]), float(self.pos[2]) - float(c[2])):
+                self.pos = np.array([q[0], q[1], q[2]], np.float32)
+                self.gy = float(q[1])
+                del self.trail[:1]
+                print("The Blind found his way back to you")
+
     def _run_after(self, dt, c, speed):
         """Move toward you at `speed`: straight at you when he can see you, otherwise along your footsteps. True while he moves."""
         d = c - self.pos
@@ -2782,7 +2812,8 @@ class Blind:
         self.lit_t = min(BLIND_LIGHT_HOLD_SEC + 0.2, self.lit_t + dt) if lit else max(0.0, self.lit_t - 2.0 * dt)
         if self.state in ("chase", "attack") and self.lit_t >= BLIND_LIGHT_HOLD_SEC:
             self.state, self.t = "tired", 0.0
-            self.anim.play("idle", 1.0)
+            self.anim.restart("roar" if self.has_roar else "idle", 1.0)        # he screams in pain
+            self.pain_event = True
             print("The flashlight is on his face - he is in PAIN: shoot him!")
         elif self.state == "tired" and lit:
             self.t = 0.0                         # while the light stays on his face he cannot move
@@ -2825,7 +2856,7 @@ class Blind:
         if tired:
             if self.t < BLIND_TIRED_STOP_SEC:
                 self._face(d, dt, WOLF_TURN_WALK)
-                self.anim.play("idle", 1.0)
+                self.anim.play("roar" if self.has_roar else "idle", 1.0)       # stopped and screaming in pain
             elif self._run_after(dt, c, BLIND_TIRED_SPEED):
                 self.anim.play("walk", max(0.3, BLIND_TIRED_SPEED / BLIND_WALK_ANIM_REF))
             else:
@@ -2833,8 +2864,13 @@ class Blind:
         else:
             if self._run_after(dt, c, BLIND_RUN_SPEED):
                 self.anim.play("run", BLIND_RUN_SPEED / BLIND_RUN_ANIM_REF)
+                self.stuck_t = 0.0
             else:
                 self.anim.play("idle", 1.0)
+                self.stuck_t += dt
+            self.far_t = (self.far_t + dt) if dh > BLIND_LOST_DIST else 0.0
+            if self.stuck_t > BLIND_LOST_SEC or self.far_t > BLIND_LOST_SEC:
+                self._come_back(c)
         return None
 
 
@@ -3527,6 +3563,10 @@ def run_game(path):
 
     pygame.init()
     pygame.mixer.init()
+    try:
+        pygame.mixer.set_num_channels(32)            # plenty of sound channels: a click is never left without its BANG
+    except Exception:
+        pass
 
     music_path = os.path.join(
      os.path.dirname(os.path.abspath(__file__)),
@@ -4396,6 +4436,7 @@ def run_game(path):
     blind_aimed = False                # night 3: the gun points at the Blind
     player_hp = PLAYER_HEARTS          # night 3 boss fight: your hearts
     hurt_t, hurt_flash, shot_cd = 0.0, 0.0, 0.0     # cannot-be-hurt timer, red flash after a hit, gun cooldown
+    shot_buf = 0.0                                  # a click that came while the gun was still reloading (fires when it is ready)
     seen_tired, miss_hinted, retry_fight = False, False, False   # (hints) / the Blind got you: "FIGHT AGAIN?" -> yes
     finale_far = False                 # the Blind died while you were far from the door: a short black screen brings you to it
     finale_t0, finale_phase, finale_stuck, finale_dance_t0 = None, 0, 0.0, 0.0     # after the Blind dies: sun, HUS, walk out, dance
@@ -4641,6 +4682,11 @@ def run_game(path):
             glEnable(GL_DEPTH_TEST)
             pygame.display.flip()
             continue
+        if shot_buf > 0.0:                          # a click was remembered: shoot the moment the gun is ready
+            shot_buf -= dt
+            if shot_cd <= 0.0:
+                shot_buf = 0.0
+                pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN, {"button": 1, "pos": (0, 0)}))
         for e in pygame.event.get():
             if computer_open:                       # the computer has all the keys and the mouse
                 if e.type == pygame.QUIT:
@@ -4736,10 +4782,15 @@ def run_game(path):
             elif (e.type == pygame.MOUSEBUTTONDOWN and getattr(e, "button", 1) == 1 and gun_taken
                   and blind is not None and blind.active and blind.state != "dead" and not blind.caught
                   and finale_t0 is None and scene == "house" and not computer_open):
+                if shot_cd > 0.0 and blind.state != "roar":
+                    shot_buf = SHOT_BUFFER_SEC                      # still reloading: remember this click
                 if shot_cd <= 0.0 and blind.state != "roar":
                     shot_cd = SHOT_COOLDOWN
                     if shot_sound is not None:
-                        shot_sound.play()                           # every click while the fight is on: BANG
+                        try:
+                            pygame.mixer.find_channel(True).play(shot_sound)     # every click while the fight is on: BANG (always a free channel)
+                        except Exception:
+                            shot_sound.play()
                     if blind_aimed:
                         _res = blind.hurt()
                         if _res == "miss" and not miss_hinted:
@@ -4750,11 +4801,14 @@ def run_game(path):
                                 pitch = max(0.1, min(0.8, pitch))   # the camera flies out behind him for the dance: a good angle
                                 finale_t0 = time.perf_counter()
                                 sunrise_t0 = finale_t0
-                                finale_phase = 1 if float(pos[2]) > front_z else 0
-                                finale_far = finale_phase == 0 and (math.hypot(float(pos[0] - night2_pos[0]), float(pos[2] - night2_pos[2])) > 3.0
-                                                                    or abs(float(pos[1] - night2_pos[1])) > 1.0)
-                                if finale_far:
-                                    fade_target, fade_rate = 1.0, 2.5   # black screen, then he is put at the front door
+                                if FINALE_DANCE_IN_PLACE:
+                                    finale_phase, finale_far, finale_dance_t0 = 2, False, finale_t0     # he dances where he is: nobody moves him
+                                else:
+                                    finale_phase = 1 if float(pos[2]) > front_z else 0
+                                    finale_far = finale_phase == 0 and (math.hypot(float(pos[0] - night2_pos[0]), float(pos[2] - night2_pos[2])) > 3.0
+                                                                        or abs(float(pos[1] - night2_pos[1])) > 1.0)
+                                    if finale_far:
+                                        fade_target, fade_rate = 1.0, 2.5   # black screen, then he is put at the front door
                                 start_hus()
             elif e.type == pygame.KEYDOWN and e.key == pygame.K_f and flash_near():
                 flash_taken, flash_on = True, True                  # F next to the flashlight: he takes it and its light comes on
@@ -4978,7 +5032,7 @@ def run_game(path):
                 else:                                               # twist-hop
                     dance_yaw = 0.9 * math.sin(_dt * 8.0)
                     dance_hop = 0.06 * abs(math.sin(_dt * 8.0))
-        if state == "run" and prev_state != "run" and yell_sound is not None:      # he starts running: he yells
+        if YELL_ON_RUN and state == "run" and prev_state != "run" and yell_sound is not None:      # he starts running: he yells (off by default)
             if yell_channel is None or not yell_channel.get_busy():
                 yell_channel = yell_sound.play()
         prev_state = state
@@ -5218,7 +5272,11 @@ def run_game(path):
                                    and float(np.dot(_fw, _tb / _db)) >= math.cos(math.radians(BLIND_FIGHT_AIM_DEG))
                                    and blind.visible_from(pos))
             _lit_torch = ((torch_pos, torch_dir) if (fight_live and flash_taken and flash_on and scene == "house" and not computer_open) else None)
-            _ev = blind.update(dt, pos, bool(fight_live and state == "run"), _lit_torch)
+            _ev = None if (computer_open and BLIND_PAUSE_AT_COMPUTER) else blind.update(dt, pos, bool(fight_live and state == "run"), _lit_torch)
+            if blind.pain_event:
+                blind.pain_event = False
+                if BLIND_PAIN_SOUND:
+                    blind_scream()                                  # the light hit his face: he screams
             if blind.state == "tired":
                 seen_tired = True
             if _ev == "claw" and fight_live and hurt_t <= 0.0 and not blind.caught:
