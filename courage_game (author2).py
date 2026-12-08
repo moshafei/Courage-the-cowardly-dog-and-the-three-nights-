@@ -37,6 +37,18 @@ import time
 import urllib.error
 import urllib.request
 
+# ---- PAUSE: the game clock stops while the pause menu is open (so every timer, the night, the fight, the subtitles ... wait for you) ----
+_REAL_PERF = time.perf_counter
+_PAUSE = {"t0": None, "total": 0.0}          # t0 = when the pause started (None = not paused), total = seconds spent paused so far
+
+
+def _game_perf_counter():
+    _now = _PAUSE["t0"] if _PAUSE["t0"] is not None else _REAL_PERF()
+    return _now - _PAUSE["total"]
+
+
+time.perf_counter = _game_perf_counter
+
 import numpy as np
 
 # ===================== SETTINGS =====================
@@ -310,6 +322,10 @@ BOSS_SONG_VOLUME     = 0.8
 # FOG: the moment you open the front door with the gun and the Blind stands there, a fog rolls in (it stays until he dies, then it fades away)
 FOG_ENABLED          = True
 FOG_COLOR            = (0.30, 0.34, 0.42)      # the colour of the fog (a cold grey-blue; the sky turns this colour too)
+HOUSE_BOX            = (-3.8, 3.8, -3.8, 4.6)  # house units (x min, x max, z min, z max): inside this box = "inside the house" (if the Blind or the thick outside fog starts a step too early / late, change it)
+FOG_START_OUTSIDE    = 0.15                    # OUTSIDE the house the fog is much thicker: clear only this close ...
+FOG_END_OUTSIDE      = 1.4                     # ... and everything is gone in the fog beyond this. Only your FLASHLIGHT shows what is in it (the Blind!)
+FOG_OUTSIDE_FADE_SEC = 0.6                     # how fast the fog thickens / thins when you step out / in
 FOG_START            = 0.3                     # things closer than this (world units) are clear
 FOG_END              = 2.8                     # things further than this disappear into the fog (smaller = thicker fog). The flashlight beam cuts through it
 FOG_FADE_IN_SEC      = 2.5                     # how long the fog takes to roll in
@@ -326,7 +342,11 @@ BLIND_TIRE_BY_RUNNING = False                  # False: running does NOT tire hi
 BLIND_LIGHT_RANGE    = 3.2                     # the flashlight must be this close (world units) to hurt him ...
 BLIND_LIGHT_CONE_DEG = 20.0                    # ... and point this close (degrees) to his face / upper body
 BLIND_LIGHT_HEAD     = 0.75                    # how high on him the light must hit (0.75 = face / neck; fraction of his height)
+BLIND_PROWL_ENABLED = True                     # True: you are inside and the front door is SHUT -> he cannot get in: he walks around the house, looking for a way in
+BLIND_PROWL_SPEED    = BLIND_RUN_SPEED         # how fast he RUNS around the house while he cannot get in
+BLIND_PROWL_LOOP     = ((0.0, 6.6), (5.6, 6.6), (5.6, -5.2), (-5.6, -5.2), (-5.6, 6.6))   # house units (x, z): the way he walks around the house (outside the walls)
 BLIND_PAIN_SOUND     = True                    # he screams (the same scream as at the door) the moment the light hits his face; his Roar animation plays while he is in pain
+BLIND_PAIN_COOLDOWN   = 5.0                     # seconds before he can scream in pain again (no more scream spam / lag)
 BLIND_PAUSE_AT_COMPUTER = True                 # True: the Blind waits while you are chatting at the computer (so he can not hurt you there or get lost)
 BLIND_LOST_DIST      = 18.0                    # if he is further away than this ...
 BLIND_LOST_SEC       = 5.0                     # ... for this long (or stands stuck this long), he is never lost: he comes back onto your footsteps
@@ -499,6 +519,8 @@ CHAT_SYSTEM_PROMPT = (
     "You do not really know this game: you only know it is a spooky farmhouse with monsters, so give simple general ideas, and say you are not sure when you do not know something. "
     "The werewolf and the other monsters are cartoon game characters, so questions about hiding from them, surviving them, fighting them or defeating them are normal game hints: answer them in a playful way. "
     "Only answer what he asks. Keep every answer to 1-2 short sentences. "
+    "If he asks where the flashlight is, or asks about the flashlight in any other way, hint that the flashlight is in the basement. "
+    "If he asks about the Blind, or how to beat, hurt or find the Blind, hint that the flashlight (it is in the basement) is what hurts him. "
     "You are also wired to the house lights. Whenever the player asks you, in ANY wording or language (open/turn on/switch on/light up the lights, the lamp, the house lights, 'make it bright', 'I can't see' ...), to turn the house lights on, "
     "answer in one short playful sentence saying the lights are on and put the exact tag [LIGHTS_ON] at the very end of your answer. Never write that tag in any other situation."
 )     # tell ChatGPT how to behave (leave "" for plain ChatGPT)
@@ -2601,6 +2623,7 @@ class Blind:
         self.anim = WolfAnimator(glb)            # his GLB has Idle / Walk / Run / Attack / Roar / Die
         self.col = col
         self.doors = list(doors)                 # doors + the outside cellar hatch
+        self.loop = []                           # the way he walks around the house when the door is shut (world x, z points; set by the game)
         self.start = np.array(start_world, np.float32)
         self.has_roar = "roar" in self.anim.clips
         self.roar_len = float(self.anim.clips["roar"].duration) if self.has_roar else 2.0
@@ -2619,6 +2642,7 @@ class Blind:
         self.lit_t = 0.0                         # how long your flashlight has been on his face (0 .. BLIND_LIGHT_HOLD_SEC): then he is in pain
         self.pain_event = False                  # True for one moment when the light starts to hurt him (the game plays his scream)
         self.stuck_t = 0.0                       # how long he has been standing stuck / too far away (he is never lost)
+        self.loop_i, self.prowl_stuck = 0, 0.0   # which point of the way around the house he walks to / how long he has been stuck on the way
         self.far_t = 0.0
         self.claw_done = False
         self.trail, self.trail_t, self.blocked_t = [], 0.0, 0.0
@@ -2726,17 +2750,22 @@ class Blind:
                 if len(self.trail) > 1500:
                     self.trail.pop(0)
 
-    def _come_back(self, c):
-        """He got lost (stuck, or far away for too long): he shows up on YOUR footsteps a few steps behind you and chases again."""
+    def _come_back(self, c, gap=None, same_floor=False):
+        """He got lost (stuck, far away, or not following you to another floor): he shows up on YOUR footsteps a few steps behind you and chases again."""
+        gap = BLIND_LOST_RETURN_DIST if gap is None else gap
         self.stuck_t = self.far_t = 0.0
         for k in range(len(self.trail) - 1, -1, -1):
             q = self.trail[k]
-            if math.hypot(q[0] - float(c[0]), q[2] - float(c[2])) >= BLIND_LOST_RETURN_DIST:
+            if same_floor and abs(q[1] - float(c[1])) > 0.5:
+                continue
+            if math.hypot(q[0] - float(c[0]), q[2] - float(c[2])) >= gap:
                 self.pos = np.array([q[0], q[1], q[2]], np.float32)
                 self.gy = float(q[1])
                 del self.trail[:k + 1]
                 print("The Blind found his way back to you")
                 return
+        if same_floor:
+            return
         if self.trail:                           # no footstep that far behind you: the oldest one he still has (closer to you than he is)
             q = self.trail[0]
             if math.hypot(q[0] - float(c[0]), q[2] - float(c[2])) < math.hypot(float(self.pos[0]) - float(c[0]), float(self.pos[2]) - float(c[2])):
@@ -2792,7 +2821,29 @@ class Blind:
         self.pos[1] += (self.gy - self.pos[1]) * min(1.0, 14.0 * dt)
         return True
 
-    def update(self, dt, player, p_running=False, torch=None):
+    def _prowl(self, dt):
+        """The door is shut and you are inside: he walks around the house (never through walls, never opens a door)."""
+        tx, tz = self.loop[self.loop_i]
+        vx, vz = tx - float(self.pos[0]), tz - float(self.pos[2])
+        dist = math.hypot(vx, vz)
+        if dist < 0.4:
+            self.loop_i, self.prowl_stuck = (self.loop_i + 1) % len(self.loop), 0.0
+            return
+        self._face(np.array([vx, 0.0, vz]), dt, WOLF_TURN_WALK)
+        move = min(BLIND_PROWL_SPEED * dt, dist)
+        hit = self.col.step(self.gy, float(self.pos[0]), float(self.pos[2]), vx / dist * move, vz / dist * move)
+        if hit is None or math.hypot(hit[0] - float(self.pos[0]), hit[2] - float(self.pos[2])) < move * 0.3:
+            self.prowl_stuck += dt
+            self.anim.play("idle", 1.0)
+            if self.prowl_stuck > 0.8:           # something is in the way: go on to the next point
+                self.loop_i, self.prowl_stuck = (self.loop_i + 1) % len(self.loop), 0.0
+        else:
+            self.pos[0], self.gy, self.pos[2] = hit
+            self.pos[1] += (self.gy - self.pos[1]) * min(1.0, 14.0 * dt)
+            self.prowl_stuck = 0.0
+            self.anim.play("run", max(0.3, BLIND_PROWL_SPEED / BLIND_RUN_ANIM_REF))
+
+    def update(self, dt, player, p_running=False, torch=None, sheltered=False):
         """player = Courage's feet; p_running = he is running right now. Returns "claw" the moment the Blind's claw lands on you."""
         self.anim.update(dt)
         if not self.active or self.state == "dead":
@@ -2817,6 +2868,18 @@ class Blind:
             print("The flashlight is on his face - he is in PAIN: shoot him!")
         elif self.state == "tired" and lit:
             self.t = 0.0                         # while the light stays on his face he cannot move
+        # THE DOOR IS SHUT AND YOU ARE INSIDE: he cannot get in, so he walks around the house
+        if BLIND_PROWL_ENABLED and self.loop:
+            if sheltered and self.state == "chase":
+                self.state, self.t, self.prowl_stuck = "prowl", 0.0, 0.0
+                self.loop_i = min(range(len(self.loop)), key=lambda i: math.hypot(self.loop[i][0] - float(self.pos[0]), self.loop[i][1] - float(self.pos[2])))
+                print("The door is shut - the Blind walks around the house")
+            elif not sheltered and self.state == "prowl":
+                self.state, self.t = "chase", 0.0
+                print("The Blind found a way in / saw you again")
+        if self.state == "prowl":
+            self._prowl(dt)
+            return None
         if self.state == "roar":
             self._face(d, dt, WOLF_TURN_WALK)
             self.anim.play("roar" if self.has_roar else "idle", 1.0)
@@ -2849,7 +2912,7 @@ class Blind:
         elif self.t >= BLIND_TIRED_SEC:
             self.state, self.t, self.run_t, tired = "chase", 0.0, 0.0, False
             print("The Blind caught his breath")
-        if dh < BLIND_ATTACK_RANGE and abs(float(d[1])) < 0.9:
+        if dh < BLIND_ATTACK_RANGE and abs(float(d[1])) < 0.9 and not tired:
             self.state, self.t, self.claw_done = "attack", 0.0, False
             self.anim.restart("attack", 1.0)
             return None
@@ -2982,15 +3045,6 @@ class ChatClient:
             return False
         self._add("user", text)
         low = text.lower()
-        asks_flash = any(w in low for w in FLASHLIGHT_WORDS)      # ANY question that mentions the flashlight (any length, any wording) gets the fixed answer
-        if asks_flash:                                 # the ONLY fixed answer: a question about the flashlight: "let me search first ..." then the hint (works without a key)
-            now = time.perf_counter()
-            have = FLASH_ANSWER_HAVE
-            self._pending = [(now + BLIND_SEARCH_DELAY, "assistant", BLIND_SEARCH_TEXT),
-                             (now + BLIND_SEARCH_DELAY + BLIND_SEARCH_SEC, "assistant",
-                              have if self.has_flashlight else BLIND_ANSWER_TEXT)]
-            self.busy = self.searching = True
-            return True
         if not self.key:
             self._add("error", self.NO_KEY)
             return True
@@ -3529,6 +3583,7 @@ def run_game(path):
         glUniform1i, glUniform3f, glUniform4f, glUniformMatrix4fv, glUseProgram, glVertexAttribPointer, glVertexAttrib4f, glViewport,
         GL_CULL_FACE, GL_BLEND, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_CLAMP_TO_EDGE, glBlendFunc, glDeleteTextures,
         GL_R8, GL_RED, GL_TEXTURE0, GL_TEXTURE3, glActiveTexture, glUniform2f,
+        GL_RGB, GL_PACK_ALIGNMENT, glReadPixels,
     )
 
     glb = GLB(path)
@@ -4079,6 +4134,9 @@ def run_game(path):
     front_door = next((d for d in doors if d.name == LURKER_DOOR), None)
     blind = (Blind(bglb, (house_model @ np.array([*BLIND_START_HOUSE, 1.0], np.float32))[:3], col, interactive)
              if bglb is not None else None)
+    if blind is not None:
+        blind.loop = [(float((house_model @ np.array([_lx, 0.0, _lz, 1.0], np.float32))[0]),
+                       float((house_model @ np.array([_lx, 0.0, _lz, 1.0], np.float32))[2])) for _lx, _lz in BLIND_PROWL_LOOP]
     scare_sound = None
     if lurker is not None:
         try:
@@ -4089,14 +4147,25 @@ def run_game(path):
             scare_sound = make_scare_sound()
     roar_sound = (scare_sound if scare_sound is not None else make_scare_sound()) if BLIND_ROAR_SOUND else None      # the Blind's scream
 
-    def blind_scream():
-        if roar_sound is not None:
-            try:
-                _ch = roar_sound.play()
-                if _ch is not None:
-                    _ch.set_volume(BLIND_ROAR_VOLUME)
-            except Exception:
-                pass
+    _scream = {"ch": None, "t": -99.0}
+
+    def blind_scream(pain=False):
+        if roar_sound is None:
+            return
+        _now = time.perf_counter()
+        _ch = _scream["ch"]
+        busy = _ch is not None and _ch.get_busy()
+        if pain and (busy or _now - _scream["t"] < BLIND_PAIN_COOLDOWN):
+            return                                          # he just screamed
+        try:
+            if busy:
+                _ch.stop()
+            _ch = roar_sound.play()
+            if _ch is not None:
+                _ch.set_volume(BLIND_ROAR_VOLUME)
+            _scream["ch"], _scream["t"] = _ch, _now
+        except Exception:
+            pass
 
     # ---- night: the hiding room (night 1 = bathroom), the sound bar, and the on-screen text ----
     bath_zone = flood_zone(col, [(float(p[0]), float(p[2]), float(p[1])) for p in
@@ -4106,6 +4175,11 @@ def run_game(path):
     else:
         print("Bathroom room not detected automatically - using the fallback box.")
     inv_house_model = np.linalg.inv(house_model)
+
+    def in_house_box(p):                       # is this world point inside the house (HOUSE_BOX, in house units)?
+        _q = inv_house_model @ np.array([float(p[0]), float(p[1]), float(p[2]), 1.0], np.float32)
+        return HOUSE_BOX[0] <= float(_q[0]) <= HOUSE_BOX[1] and HOUSE_BOX[2] <= float(_q[2]) <= HOUSE_BOX[3]
+
 
     def in_bathroom(p):
         if bath_zone is not None:
@@ -4424,6 +4498,7 @@ def run_game(path):
     flash_taken, flash_on = False, False   # the flashlight is in his hand / its light is on
     base_amt = 0.0                     # 0 = he is upstairs ... 1 = he is in the (dark) basement (fades)
     fog_amt = 0.0                      # 0 = clear ... 1 = fog (rolls in when the Blind appears on night 3)
+    fog_out_k = 0.0                    # 0 = you are inside the house ... 1 = outside (the fog is much thicker outside)
     torch_pos = np.zeros(3, np.float32)                       # the flashlight beam of the last frame (the Blind checks if it is on his face)
     torch_dir = np.array([0.0, 0.0, 1.0], np.float32)
 
@@ -4490,6 +4565,14 @@ def run_game(path):
 
     # ---- START MENU: shown first; the music and the night clock only start when you choose ----
     in_menu, menu_sel = True, 0
+    paused, pause_req, pause_sel = False, False, 0           # PAUSE (Esc): Resume / Restart / Exit
+    PAUSE_ITEMS = ("RESUME", "RESTART", "EXIT")
+    PAUSE_W, PAUSE_H, PAUSE_GAP = 520, 64, 14
+    pause_rects = [(SW / 2 - PAUSE_W / 2, SH * 0.38 + i * (PAUSE_H + PAUSE_GAP), PAUSE_W, PAUSE_H) for i in range(len(PAUSE_ITEMS))]
+    pause_tex, pause_tex_ok = glGenTextures(1), False        # the picture of the game at the moment you paused
+    glBindTexture(GL_TEXTURE_2D, pause_tex)
+    for _pn, _pv in ((GL_TEXTURE_MIN_FILTER, GL_LINEAR), (GL_TEXTURE_MAG_FILTER, GL_LINEAR), (GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE), (GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)):
+        glTexParameteri(GL_TEXTURE_2D, _pn, _pv)
     MENU_ITEMS = [("START", 1, True, None), ("NIGHT 1", 1, True, "UNLOCKED"),
                   ("NIGHT 2", 2, True, "UNLOCKED"), ("NIGHT 3", 3, True, "UNLOCKED"),
                   ("CONTROLS", 99, True, None)]     # (label, night to start (99 = the controls screen), selectable, tag)
@@ -4623,7 +4706,7 @@ def run_game(path):
                 fit_text("CONTROLS", 92, (0.92, 0.95, 1.0), SH * 0.10, flick)
                 CONTROLS_LEFT = [("W / S", "walk forward / back"), ("A / D", "step left / right"), ("Mouse", "look around"),
                                  ("Wheel  + -", "zoom (dance view)"), ("R (hold)", "run"), ("J", "jump"),
-                                 ("H (hold)", "sit scared"), ("M (hold)", "make a sound (no mic)"), ("Esc", "quit the game")]
+                                 ("H (hold)", "sit scared"), ("M (hold)", "make a sound (no mic)"), ("Esc", "pause: resume / restart / exit")]
                 CONTROLS_RIGHT = [("O / C", "open / close a door"), ("C at the PC", "open the computer"), ("T at Muriel", "talk to her"),
                                   ("R / L at bed", "slide the pillows"), ("G / F", "G: gun at the bed.  F: flashlight (basement), F again = light on / off"), ("Click", "shoot (Blind: when your flashlight hurts him)"),
                                   ("Y / N", "replay / fight again / quit"), ("F3", "show / hide FPS"),
@@ -4678,6 +4761,68 @@ def run_game(path):
                 if tnow - name_warn_t < 1.5:
                     hud_text("Please type your name first!", 34, (1.0, 0.3, 0.25), SW / 2, by + bh - 70)
                 hud_text("Enter = play        Esc = back", 30, (0.55, 0.60, 0.72), SW / 2, by + bh - 30)
+            glDisable(GL_BLEND)
+            glEnable(GL_DEPTH_TEST)
+            pygame.display.flip()
+            continue
+        if paused:                                  # ---- PAUSED: the game stands still; Resume / Restart / Exit ----
+            _mx, _my = pygame.mouse.get_pos()
+            for _i, (_rx, _ry, _rw, _rh) in enumerate(pause_rects):
+                if _rx <= _mx <= _rx + _rw and _ry <= _my <= _ry + _rh:
+                    pause_sel = _i
+            _choice = None
+            for e in pygame.event.get():
+                if e.type == pygame.QUIT:
+                    running = False
+                elif e.type == pygame.KEYDOWN:
+                    if e.key == pygame.K_ESCAPE:
+                        _choice = 0                                   # Esc again = resume
+                    elif e.key in (pygame.K_DOWN, pygame.K_s):
+                        pause_sel = (pause_sel + 1) % len(PAUSE_ITEMS)
+                    elif e.key in (pygame.K_UP, pygame.K_w):
+                        pause_sel = (pause_sel - 1) % len(PAUSE_ITEMS)
+                    elif e.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
+                        _choice = pause_sel
+                elif e.type == pygame.MOUSEBUTTONDOWN and getattr(e, "button", 1) == 1:
+                    _rx, _ry, _rw, _rh = pause_rects[pause_sel]
+                    if _rx <= e.pos[0] <= _rx + _rw and _ry <= e.pos[1] <= _ry + _rh:
+                        _choice = pause_sel
+            if _choice is not None:                                   # leave the pause: the game clock goes on from where it stopped
+                paused = False
+                _PAUSE["total"] += _REAL_PERF() - _PAUSE["t0"]
+                _PAUSE["t0"] = None
+                try:
+                    pygame.mixer.unpause()
+                    pygame.mixer.music.unpause()
+                except Exception:
+                    pass
+                pygame.mouse.set_visible(computer_open)
+                pygame.event.set_grab(True)
+                pygame.mouse.get_rel()
+                if _choice == 1:
+                    replay = True                                     # RESTART: everything again from the start
+                elif _choice == 2:
+                    running = False                                   # EXIT
+                continue
+            glDisable(GL_DEPTH_TEST)
+            glEnable(GL_BLEND)
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+            glUseProgram(hud_prog)
+            glUniform1i(HU["uTex"], 0)
+            if pause_tex_ok:
+                hud_rect(0, 0, SW, SH, (1.0, 1.0, 1.0, 1.0), pause_tex)      # the game as it was when you paused ...
+            else:
+                glClearColor(0.02, 0.03, 0.09, 1.0)
+                glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
+            hud_rect(0, 0, SW, SH, (0.0, 0.0, 0.0, 0.62))                    # ... dimmed
+            hud_text("PAUSED", 120, (0.92, 0.95, 1.0), SW / 2, SH * 0.22)
+            for _i, _label in enumerate(PAUSE_ITEMS):
+                _rx, _ry, _rw, _rh = pause_rects[_i]
+                _sel = _i == pause_sel
+                hud_rect(_rx - 3, _ry - 3, _rw + 6, _rh + 6, (0.95, 0.15, 0.12, 1.0) if _sel else (0.20, 0.24, 0.36, 1.0))
+                hud_rect(_rx, _ry, _rw, _rh, (0.14, 0.05, 0.07, 1.0) if _sel else (0.07, 0.09, 0.15, 1.0))
+                hud_text(_label, 50, (1.0, 1.0, 1.0), SW / 2, _ry + _rh / 2)
+            hud_text("W / S or mouse to choose      Enter or click      Esc = resume", 32, (0.65, 0.70, 0.82), SW / 2, SH * 0.88)
             glDisable(GL_BLEND)
             glEnable(GL_DEPTH_TEST)
             pygame.display.flip()
@@ -4742,8 +4887,10 @@ def run_game(path):
                     elif not HAS_TEXTINPUT and getattr(e, "unicode", "") and len(chat.input) < CHAT_MAX_CHARS:
                         chat.input += e.unicode
                 continue
-            if e.type == pygame.QUIT or (e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE):
+            if e.type == pygame.QUIT:
                 running = False
+            elif e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE:
+                pause_req = True                    # Esc: the pause menu opens at the end of this frame
             elif (e.type == pygame.KEYDOWN and e.key == pygame.K_c and near_pc
                   and not wolf.caught and wolf.state != "attack"):
                 want_open = True                    # C next to the computer (instead of closing a door)
@@ -5272,11 +5419,23 @@ def run_game(path):
                                    and float(np.dot(_fw, _tb / _db)) >= math.cos(math.radians(BLIND_FIGHT_AIM_DEG))
                                    and blind.visible_from(pos))
             _lit_torch = ((torch_pos, torch_dir) if (fight_live and flash_taken and flash_on and scene == "house" and not computer_open) else None)
-            _ev = None if (computer_open and BLIND_PAUSE_AT_COMPUTER) else blind.update(dt, pos, bool(fight_live and state == "run"), _lit_torch)
+            # It all depends on WHERE YOU ARE, not on the doors:
+            #  - you are OUTSIDE: he runs after you the moment he sees you (closing a door behind you changes nothing)
+            #  - you are INSIDE and the doors are shut: he cannot get in, he runs around the house
+            #  - you are INSIDE and a way in is open (front door / outside cellar door): he comes the moment he sees you
+            # Once he is chasing he keeps chasing, unless you are inside and every way in is shut.
+            _inside = bool(in_house_box(pos) and not in_house_box(blind.pos))                        # you are in the house, he is outside
+            _way_in = bool((front_door is not None and front_door.is_open) or hatch.is_open)
+            if blind.state == "prowl":
+                _sees = bool(math.hypot(float(pos[0] - blind.pos[0]), float(pos[2] - blind.pos[2])) <= BLIND_SIGHT_RANGE and blind.visible_from(pos))
+                _sheltered = not (_sees and (_way_in or not _inside))
+            else:
+                _sheltered = bool(_inside and not _way_in)
+            _ev = None if (computer_open and BLIND_PAUSE_AT_COMPUTER) else blind.update(dt, pos, bool(fight_live and state == "run"), _lit_torch, _sheltered)
             if blind.pain_event:
                 blind.pain_event = False
                 if BLIND_PAIN_SOUND:
-                    blind_scream()                                  # the light hit his face: he screams
+                    blind_scream(pain=True)                         # the light hit his face: he screams
             if blind.state == "tired":
                 seen_tired = True
             if _ev == "claw" and fight_live and hurt_t <= 0.0 and not blind.caught:
@@ -5467,7 +5626,8 @@ def run_game(path):
         glUniform1f(U["uFogAmt"], fog_amt if scene == "house" else 0.0)
         glUniform3f(U["uFogColor"], *FOG_COLOR)
         glUniform3f(U["uFogEye"], float(eye[0]), float(eye[1]), float(eye[2]))
-        glUniform2f(U["uFogRange"], FOG_START, FOG_END)
+        fog_out_k += max(-dt / FOG_OUTSIDE_FADE_SEC, min(dt / FOG_OUTSIDE_FADE_SEC, (0.0 if in_house_box(eye) else 1.0) - fog_out_k))
+        glUniform2f(U["uFogRange"], FOG_START + (FOG_START_OUTSIDE - FOG_START) * fog_out_k, FOG_END + (FOG_END_OUTSIDE - FOG_END) * fog_out_k)
         glUniform1f(U["uLamp"], lights_amt if scene == "house" else 0.0)
         glUniform2f(U["uLampO"], float(col.o[0]), float(col.o[2]))
         glUniform2f(U["uLampSize"], col.nx * col.VS, col.nz * col.VS)
@@ -6044,6 +6204,29 @@ def run_game(path):
             hud_text("PRESS  F  -  TAKE THE FLASHLIGHT", 34, (1.0, 0.95, 0.6), SW / 2, 120)
             glDisable(GL_BLEND)
             glEnable(GL_DEPTH_TEST)
+
+        if pause_req:                               # Esc: take a picture of this frame, stop the clock and the sounds, show the pause menu
+            pause_req = False
+            try:
+                glPixelStorei(GL_PACK_ALIGNMENT, 1)
+                _px = np.frombuffer(glReadPixels(0, 0, SW, SH, GL_RGB, GL_UNSIGNED_BYTE), dtype=np.uint8).reshape(SH, SW, 3)
+                glPixelStorei(GL_PACK_ALIGNMENT, 4)
+                glBindTexture(GL_TEXTURE_2D, pause_tex)
+                glPixelStorei(GL_UNPACK_ALIGNMENT, 1)
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, SW, SH, 0, GL_RGB, GL_UNSIGNED_BYTE, np.ascontiguousarray(np.flipud(_px)).tobytes())
+                glPixelStorei(GL_UNPACK_ALIGNMENT, 4)
+                pause_tex_ok = True
+            except Exception:
+                pause_tex_ok = False                # (no picture: the pause menu just has a dark background)
+            paused, pause_sel = True, 0
+            _PAUSE["t0"] = _REAL_PERF()             # from now on the game clock stands still
+            try:
+                pygame.mixer.pause()
+                pygame.mixer.music.pause()
+            except Exception:
+                pass
+            pygame.mouse.set_visible(True)
+            pygame.event.set_grab(False)
 
         pygame.display.flip()
 
