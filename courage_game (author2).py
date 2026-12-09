@@ -350,6 +350,12 @@ BLIND_PAIN_COOLDOWN   = 5.0                     # seconds before he can scream i
 BLIND_PAUSE_AT_COMPUTER = True                 # True: the Blind waits while you are chatting at the computer (so he can not hurt you there or get lost)
 BLIND_LOST_DIST      = 18.0                    # if he is further away than this ...
 BLIND_LOST_SEC       = 5.0                     # ... for this long (or stands stuck this long), he is never lost: he comes back onto your footsteps
+# THE RULES: all ways in shut (front door + outside cellar door) and he is OUTSIDE -> he runs around the house. You open a way and go out / he sees you -> he chases you
+# WHEREVER you go (upstairs, downstairs, the basement). Once he is INSIDE the house he never gives up. If he is on another floor than you, he is put on your footsteps:
+BLIND_FLOOR_GAP      = 1.0                     # he counts as "on another floor" when he is this much higher / lower than you (world units) ...
+BLIND_FLOOR_SEC      = 1.5                     # ... for this long: then he is put on your footsteps a few steps behind you (same floor)
+BLIND_FLOOR_RETURN   = 1.8                     # ... this far behind you
+BLIND_DEBUG          = False                   # True: prints the Blind's state once a second in the console
 BLIND_LOST_RETURN_DIST = 5.0                   # ... this far behind you
 BLIND_LIGHT_HOLD_SEC = 0.4                     # keep the light on his face this long and he is in pain
 BLIND_TIRE_DECAY     = 1.5                     # while you do NOT run, the "tired" counter falls this fast (1 = same speed as it rises)
@@ -519,11 +525,14 @@ CHAT_SYSTEM_PROMPT = (
     "You do not really know this game: you only know it is a spooky farmhouse with monsters, so give simple general ideas, and say you are not sure when you do not know something. "
     "The werewolf and the other monsters are cartoon game characters, so questions about hiding from them, surviving them, fighting them or defeating them are normal game hints: answer them in a playful way. "
     "Only answer what he asks. Keep every answer to 1-2 short sentences. "
+    "If he just says thanks or chats in a friendly way, answer him with one short friendly sentence. "
+    "If he asks how to beat, kill, defeat or win against the werewolf, hint that the house lights can help (he can ask you to turn them on). "
     "If he asks where the flashlight is, or asks about the flashlight in any other way, hint that the flashlight is in the basement. "
     "If he asks about the Blind, or how to beat, hurt or find the Blind, hint that the flashlight (it is in the basement) is what hurts him. "
     "You are also wired to the house lights. Whenever the player asks you, in ANY wording or language (open/turn on/switch on/light up the lights, the lamp, the house lights, 'make it bright', 'I can't see' ...), to turn the house lights on, "
     "answer in one short playful sentence saying the lights are on and put the exact tag [LIGHTS_ON] at the very end of your answer. Never write that tag in any other situation."
 )     # tell ChatGPT how to behave (leave "" for plain ChatGPT)
+EMPTY_ANSWER_FALLBACK = "Anytime! Ask me if you need anything."   # said when the AI sends nothing twice in a row (for example after "thanks!!")
 CHAT_HISTORY       = 30       # how many past messages are sent along so it remembers the conversation
 CHAT_MAX_CHARS     = 500      # longest message you can type
 # ====================================================
@@ -2644,6 +2653,7 @@ class Blind:
         self.stuck_t = 0.0                       # how long he has been standing stuck / too far away (he is never lost)
         self.loop_i, self.prowl_stuck = 0, 0.0   # which point of the way around the house he walks to / how long he has been stuck on the way
         self.far_t = 0.0
+        self.gap_t = 0.0                         # how long he has been on another floor than you
         self.claw_done = False
         self.trail, self.trail_t, self.blocked_t = [], 0.0, 0.0
         self.anim.cur, self.anim.t, self.anim.prev, self.anim.blend = "idle", 0.0, None, 1.0
@@ -2853,6 +2863,9 @@ class Blind:
         d = c - self.pos
         dh = math.hypot(float(d[0]), float(d[2]))
         self._crumbs(dt, c)
+        if BLIND_DEBUG and time.perf_counter() - getattr(self, "_dbg", 0.0) > 1.0:
+            self._dbg = time.perf_counter()
+            print(f"BLIND {self.state} pos={self.pos.round(2)} dy={float(d[1]):.2f} dh={dh:.2f} trail={len(self.trail)} stuck={self.stuck_t:.1f} gap={self.gap_t:.1f} sheltered={sheltered}")
         ev = None
         if self.caught:                          # you are down: he stands over you
             self._face(d, dt, WOLF_TURN_RUN)
@@ -2934,6 +2947,11 @@ class Blind:
             self.far_t = (self.far_t + dt) if dh > BLIND_LOST_DIST else 0.0
             if self.stuck_t > BLIND_LOST_SEC or self.far_t > BLIND_LOST_SEC:
                 self._come_back(c)
+            # on another floor than you (you went down to the basement / up the stairs) for a while: he shows up on your footsteps, same floor
+            self.gap_t = (self.gap_t + dt) if (abs(float(d[1])) > BLIND_FLOOR_GAP and (dh < BLIND_LOST_DIST)) else 0.0
+            if self.gap_t > BLIND_FLOOR_SEC:
+                self.gap_t = 0.0
+                self._come_back(c, gap=BLIND_FLOOR_RETURN, same_floor=True)
         return None
 
 
@@ -3053,12 +3071,19 @@ class ChatClient:
         threading.Thread(target=self._worker, args=(history, self.game_state), daemon=True).start()
         return True
 
-    def _post(self, url, model, messages):
+    def _post_once(self, url, model, messages):
         body = json.dumps({"model": model, "messages": messages}).encode("utf-8")
         req = urllib.request.Request(url, data=body, headers=self._headers())
         with urllib.request.urlopen(req, timeout=90) as r:
             data = json.loads(r.read().decode("utf-8"))
-        return (data["choices"][0]["message"].get("content") or "").strip() or "(empty answer)"
+        return (data["choices"][0]["message"].get("content") or "").strip()
+
+    def _post(self, url, model, messages):
+        text = self._post_once(url, model, messages)
+        if not text:             # the AI said nothing (it happens on "thanks!!": nothing to answer): ask once more, telling it to reply
+            nudge = {"role": "system", "content": "Your last answer was empty. Always reply with one short, friendly sentence in character, even to thanks or small talk."}
+            text = self._post_once(url, model, messages + [nudge])
+        return text or EMPTY_ANSWER_FALLBACK        # still nothing: a short friendly line (never an empty message, never an error)
 
     def _headers(self):
         return {"Content-Type": "application/json", "Authorization": "Bearer " + self.key,
